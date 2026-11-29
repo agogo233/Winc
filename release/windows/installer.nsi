@@ -66,6 +66,7 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Winc 中打开"
   !insertmacro ${Action} ASH script
   !insertmacro ${Action} ASTRO markup
   !insertmacro ${Action} ATOM markup
+  !insertmacro ${Action} AXAML markup
   !insertmacro ${Action} BASH script
   !insertmacro ${Action} BB code
   !insertmacro ${Action} BZL python
@@ -413,6 +414,10 @@ Section "Winc" SEC_MAIN
   !insertmacro InstallRetrying "winc-watch"
   File "${SOURCE}\winc-server-Linux-x86_64"
   File "${SOURCE}\winc-server-Linux-aarch64"
+  File "${SOURCE}\winc-server-Darwin-arm64"
+  File "${SOURCE}\winc-server-Darwin-x86_64"
+  File "${SOURCE}\winc-server-Windows-x86_64"
+  File "${SOURCE}\winc-server-Windows-aarch64"
   File "${SOURCE}\winc.ico"
   File "${SOURCE}\LICENSE"
   File "${SOURCE}\NOTICE"
@@ -447,6 +452,9 @@ Section "Winc" SEC_MAIN
   !insertmacro ForEachFileType RegisterFileType
   !insertmacro RegisterProjectType
   !insertmacro RegisterUrlScheme
+  ; App Paths lets Explorer's address bar and the Run dialog resolve winc to winc.exe.
+  ; Omit the Path value to preserve the launched process's PATH.
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\App Paths\winc.exe" "" "$INSTDIR\winc.exe"
   ; The optional sections below record the choices again when they are selected.
   !insertmacro UnregisterContextMenu
   WriteRegDWORD HKCU "Software\DEEIX\winc" "ContextMenu" 0
@@ -521,6 +529,10 @@ Section "Uninstall"
   !insertmacro DeleteRetrying "winc-watch"
   Delete "$INSTDIR\winc-server-Linux-x86_64"
   Delete "$INSTDIR\winc-server-Linux-aarch64"
+  Delete "$INSTDIR\winc-server-Darwin-arm64"
+  Delete "$INSTDIR\winc-server-Darwin-x86_64"
+  Delete "$INSTDIR\winc-server-Windows-x86_64"
+  Delete "$INSTDIR\winc-server-Windows-aarch64"
   Delete "$INSTDIR\winc.ico"
   Delete "$INSTDIR\winc-installation"
   Delete "$INSTDIR\LICENSE"
@@ -541,5 +553,6 @@ Section "Uninstall"
   !insertmacro UnregisterContextMenu
   DeleteRegKey HKCU "Software\Classes\Applications\winc.exe"
   DeleteRegKey HKCU "Software\Classes\winc"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\App Paths\winc.exe"
   !insertmacro NotifyAssociationsChanged
 SectionEnd

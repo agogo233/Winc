@@ -114,6 +114,8 @@ pub struct Config {
     pub smooth_caret_movement: Option<SmoothCaret>,
     /// 编辑区和差异视图中光标的形状，默认为竖线；开启 Vim 模式时只用于插入模式。
     pub cursor_style: Option<CursorStyle>,
+    /// 编辑区和输入框的光标是否闪烁，默认为是；终端光标由 `terminal_cursor_blinking` 决定。
+    pub cursor_blinking: Option<bool>,
     /// 在侧栏文件视图的底部显示大纲（当前文件的函数、类型、标题），默认为是。
     pub outline: Option<bool>,
     /// 何时显示空格和制表符，默认为选中时。
@@ -149,6 +151,9 @@ pub struct Config {
     pub markdown_remote_images: Option<bool>,
     /// Markdown 预览正文的最大宽度，默认为 [`TextWidth::Standard`]。
     pub markdown_text_width: Option<TextWidth>,
+    /// 分栏时预览的位置。配置中写作 `markdown.splitPreviewPosition`，取值为 `left` 或
+    /// `right`，默认为右侧。
+    pub split_preview_left: Option<bool>,
     /// Markdown 预览正文的字体，写法同 [`Config::editor_font`]；未设置时与界面字体相同。
     pub markdown_font: Option<String>,
     /// Markdown 预览正文的字号（点）；未设置时随编辑区字号按比例变化。
@@ -158,6 +163,8 @@ pub struct Config {
     /// Markdown 预览是否显示行号，默认为是：可编辑的预览在左侧写原文行号，其余预览在代码块中
     /// 写从 1 起的行号。
     pub markdown_line_numbers: Option<bool>,
+    /// Markdown 预览是否允许拖动块和列表项调整顺序，默认为否。
+    pub markdown_drag: Option<bool>,
     /// Markdown 文件的源代码是否也使用写作快捷键（标题、列表、链接等），默认为是；可编辑的
     /// 预览总是使用。
     pub markdown_shortcuts: Option<bool>,
@@ -234,6 +241,10 @@ pub struct Config {
     ///
     /// 可用范围见 [`Config::FONT_WEIGHT_RANGE`]。
     pub terminal_font_weight: Option<u16>,
+    /// 程序未指定时使用的终端光标形状，默认为方块。
+    pub terminal_cursor_style: Option<CursorStyle>,
+    /// 程序未指定时终端光标是否闪烁，默认为是。
+    pub terminal_cursor_blinking: Option<bool>,
     /// 终端回滚缓冲的行数。
     ///
     /// 可用范围见 [`Config::SCROLLBACK_RANGE`]，默认 10000 行。
@@ -287,6 +298,9 @@ pub struct Config {
     pub git_confirm_push: Option<bool>,
     /// 是否允许把通过验证的 HTTP(S) 密码保存在系统的凭据存储中，默认为是；关闭时清除已保存的。
     pub git_remember_credentials: Option<bool>,
+    /// 是否信任所有仓库的配置，默认为否：仓库配置中有会让 `git` 运行命令的设置或钩子时，
+    /// 先询问用户是否信任。
+    pub git_trust_all_repositories: Option<bool>,
     /// 联网的命令（`git`、检查更新、网络图片）是否跟随系统的代理设置，默认为是；环境里已有代理
     /// 变量或 `git` 自己配置了代理时以它们为准。
     pub system_proxy: Option<bool>,
@@ -294,6 +308,8 @@ pub struct Config {
     pub git_inline_blame: Option<bool>,
     /// 是否在提交视图的更改下方列出最近的提交和提交图，默认为否。
     pub git_commit_history: Option<bool>,
+    /// 是否在提交视图中显示各文件和各组的增删行数，默认为是。
+    pub git_line_counts: Option<bool>,
     /// 是否定时在后台获取远程仓库的更新，默认为否：获取会连接远程，需要认证的远程可能每次都
     /// 要求操作。
     pub git_auto_fetch: Option<bool>,
@@ -1107,6 +1123,13 @@ fn private_if(secret: bool, path: &Path) -> std::io::Result<()> {
 pub fn config_path() -> Option<PathBuf> {
     let dir = config_dir()?;
     Some(dir.join("config.json"))
+}
+
+/// 返回用户主题目录的路径，无法确定用户配置目录时返回 `None`。
+///
+/// 主题存放在 [`config_path`] 对应目录下的 `themes` 子目录中，便携版使用便携数据目录。
+pub fn themes_dir() -> Option<PathBuf> {
+    config_dir().map(|dir| dir.join("themes"))
 }
 
 /// 返回项目配置文件的路径：`root`（打开的目录）下的 `.winc/config.json`。

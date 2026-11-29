@@ -137,8 +137,15 @@ impl SettingsPage {
                 }
                 vec![
                     group(t!("settings-group-theme"), vec![S::Theme]),
-                    group(t!("settings-light-theme"), vec![S::LightTheme]),
-                    group(t!("settings-dark-theme"), vec![S::DarkTheme]),
+                    // 两组下面各有「新建主题」，以该组选中的主题为起点。
+                    group(
+                        t!("settings-light-theme"),
+                        vec![S::LightTheme, S::NewTheme(false)],
+                    ),
+                    group(
+                        t!("settings-dark-theme"),
+                        vec![S::DarkTheme, S::NewTheme(true)],
+                    ),
                     group(
                         t!("settings-group-font"),
                         vec![S::UiFont, S::UiSize, S::FontWeight],
@@ -177,7 +184,12 @@ impl SettingsPage {
                 ),
                 group(
                     t!("settings-group-caret"),
-                    vec![S::CursorStyle, S::SmoothCaret, S::DragAndDrop],
+                    vec![
+                        S::CursorStyle,
+                        S::CursorBlinking,
+                        S::SmoothCaret,
+                        S::DragAndDrop,
+                    ],
                 ),
                 group(
                     t!("settings-group-new-files"),
@@ -219,7 +231,13 @@ impl SettingsPage {
                 ),
                 group(
                     t!("settings-group-preview"),
-                    vec![S::TextWidth, S::MarkdownLineNumbers, S::RemoteImages],
+                    vec![
+                        S::TextWidth,
+                        S::SplitPreviewPosition,
+                        S::MarkdownLineNumbers,
+                        S::MarkdownDrag,
+                        S::RemoteImages,
+                    ],
                 ),
                 group(
                     t!("settings-group-writing"),
@@ -257,6 +275,10 @@ impl SettingsPage {
                         vec![S::TerminalFont, S::TerminalSize, S::TerminalFontWeight],
                     ),
                     group(
+                        t!("settings-group-cursor"),
+                        vec![S::TerminalCursorStyle, S::TerminalCursorBlinking],
+                    ),
+                    group(
                         t!("settings-group-panel"),
                         vec![S::TerminalPosition, S::TerminalTabPosition],
                     ),
@@ -271,6 +293,7 @@ impl SettingsPage {
                         S::GitOpenWorktree,
                         S::GitLogPlacement,
                         S::GitScanDepth,
+                        S::GitTrustAllRepositories,
                     ],
                 ),
                 group(
@@ -278,6 +301,7 @@ impl SettingsPage {
                     vec![
                         S::GitStagingArea,
                         S::GitTree,
+                        S::GitLineCounts,
                         S::GitCommitHistory,
                         S::GitGenerateCommitMessage,
                     ],

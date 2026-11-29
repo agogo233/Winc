@@ -11,7 +11,7 @@ struct Prepared {
     label: MenuLabel,
     /// 快捷键的按键字符和修饰键位。
     key: (String, usize),
-    icon: Option<Image>,
+    icon: Option<Snapshot>,
     /// 图标的逻辑尺寸（宽，高）。
     icon_size: (f32, f32),
     enabled: bool,
@@ -68,6 +68,14 @@ impl App {
         {
             self.cancel_key_edit();
             self.open_context_menu(MenuTarget::Shortcut(action), (x, y));
+            return;
+        }
+        // 用户主题的缩略图：编辑文件、在文件管理器中显示；内置主题没有文件，没有菜单。
+        if self.settings.open
+            && let Some(SettingsPart::NamedTheme(dark, index)) = self.settings_part_at(x, y)
+            && self.theme_file(dark, index).is_some()
+        {
+            self.open_context_menu(MenuTarget::ThemeFile(dark, index), (x, y));
             return;
         }
         if self.settings.open
@@ -216,9 +224,9 @@ impl App {
         {
             return None;
         }
-        let path = match hit(&self.hits.commit, x, y)? {
+        let (index, path) = match hit(&self.hits.commit, x, y)? {
             CommitTarget::File(i) | CommitTarget::Check(i) => {
-                self.git.status.as_ref()?.entries.get(i)?.path.clone()
+                (i, self.git.status.as_ref()?.entries.get(i)?.path.clone())
             }
             // 目录：菜单作用于它下面的各个文件（都已在选区里时作用于整个选区）。
             CommitTarget::Dir(row) | CommitTarget::DirCheck(row) => {
@@ -253,6 +261,7 @@ impl App {
         // 点在选区里的文件上时菜单作用于选中的各个文件，否则只选这一个。
         if !self.commit_is_selected(&path) {
             self.git.commit.clear_selection();
+            self.set_commit_cursor(&path, self.commit_file_row_at(y, index));
             self.git.commit.selected = Some(path.clone());
         }
         self.focus = Focus::CommitList;
@@ -350,7 +359,7 @@ impl App {
             }
             MenuTarget::SkipOnSave => skip_menu(&self.settings.listed.format),
             MenuTarget::Locale => locale_menu(),
-            MenuTarget::NamedTheme(dark) => (0..crate::theme::themes(*dark).len())
+            MenuTarget::NamedTheme(dark) => (0..self.themes.list(*dark).len())
                 .map(|i| MenuEntry::Item(MenuCommand::NamedTheme(*dark, i), true))
                 .collect(),
             MenuTarget::Whitespace => whitespace_menu(),
@@ -377,7 +386,7 @@ impl App {
             MenuTarget::AutoSave => (0..winc_config::AutoSave::ALL.len())
                 .map(|i| MenuEntry::Item(MenuCommand::AutoSave(i), true))
                 .collect(),
-            MenuTarget::CursorStyle => (0..winc_config::CursorStyle::ALL.len())
+            MenuTarget::CursorStyle(_) => (0..winc_config::CursorStyle::ALL.len())
                 .map(|i| MenuEntry::Item(MenuCommand::CursorStyle(i), true))
                 .collect(),
             MenuTarget::SmoothCaret => (0..winc_config::SmoothCaret::ALL.len())
@@ -388,6 +397,10 @@ impl App {
             MenuTarget::BackgroundImage => background_menu(),
             MenuTarget::BackgroundFit => background_fit_menu(),
             MenuTarget::TextWidth => text_width_menu(),
+            MenuTarget::SplitPreviewPosition => [false, true]
+                .into_iter()
+                .map(|left| MenuEntry::Item(MenuCommand::SplitPreviewPosition(left), true))
+                .collect(),
             MenuTarget::DefaultLanguage => document_language_menu(false, &[]),
             MenuTarget::TerminalPosition => terminal_position_menu(),
             MenuTarget::TerminalTabPosition => terminal_tab_position_menu(),
@@ -744,6 +757,10 @@ impl App {
                 let customized = !self.config.shortcuts.is_empty();
                 keymap_menu(self.settings.import_sources.len(), customized)
             }
+            MenuTarget::ThemeFile(..) => vec![
+                MenuEntry::Item(MenuCommand::EditTheme, true),
+                MenuEntry::Item(MenuCommand::Reveal, true),
+            ],
             &MenuTarget::Shortcut(action) => {
                 let has_keys = !self.current_keys(action).is_empty();
                 shortcut_menu(has_keys, self.shortcut_customized(action))
@@ -936,12 +953,13 @@ impl App {
                 | MenuTarget::DropFolder
                 | MenuTarget::SearchStyle
                 | MenuTarget::AutoSave
-                | MenuTarget::CursorStyle
+                | MenuTarget::CursorStyle(_)
                 | MenuTarget::SmoothCaret
                 | MenuTarget::Zoom
                 | MenuTarget::BackgroundImage
                 | MenuTarget::BackgroundFit
                 | MenuTarget::TextWidth
+                | MenuTarget::SplitPreviewPosition
                 | MenuTarget::DefaultLanguage
                 | MenuTarget::TerminalPosition
                 | MenuTarget::TerminalTabPosition
@@ -962,12 +980,13 @@ impl App {
             MenuTarget::DropFolder => Some(Setting::DropFolder),
             MenuTarget::SearchStyle => Some(Setting::FindInFiles),
             MenuTarget::AutoSave => Some(Setting::AutoSave),
-            MenuTarget::CursorStyle => Some(Setting::CursorStyle),
+            MenuTarget::CursorStyle(setting) => Some(setting),
             MenuTarget::SmoothCaret => Some(Setting::SmoothCaret),
             MenuTarget::Zoom => Some(Setting::Zoom),
             MenuTarget::BackgroundImage => Some(Setting::BackgroundImage),
             MenuTarget::BackgroundFit => Some(Setting::BackgroundFit),
             MenuTarget::TextWidth => Some(Setting::TextWidth),
+            MenuTarget::SplitPreviewPosition => Some(Setting::SplitPreviewPosition),
             MenuTarget::DefaultLanguage => Some(Setting::DefaultLanguage),
             MenuTarget::TerminalPosition => Some(Setting::TerminalPosition),
             MenuTarget::TerminalTabPosition => Some(Setting::TerminalTabPosition),
@@ -1288,8 +1307,14 @@ impl App {
                     == Some(&self.config.auto_save.unwrap_or_default())
             }
             MenuCommand::CursorStyle(i) => {
-                winc_config::CursorStyle::ALL.get(i)
-                    == Some(&self.config.cursor_style.unwrap_or_default())
+                let Some(ContextMenu {
+                    target: MenuTarget::CursorStyle(setting),
+                    ..
+                }) = &self.overlays.context_menu
+                else {
+                    return false;
+                };
+                winc_config::CursorStyle::ALL.get(i) == Some(&self.cursor_style_of(*setting))
             }
             MenuCommand::SmoothCaret(i) => {
                 winc_config::SmoothCaret::ALL.get(i)
@@ -1303,6 +1328,9 @@ impl App {
             MenuCommand::DefaultShellCustom => self.configured_shell().is_some_and(|configured| {
                 (self.terminal.shells.iter()).all(|shell| shell.command != configured.command)
             }),
+            MenuCommand::SplitPreviewPosition(left) => {
+                (self.config.split_preview_left == Some(true)) == left
+            }
             MenuCommand::TerminalPosition(right) => self.terminal_right() == right,
             MenuCommand::TerminalTabPosition(right) => {
                 (self.config.terminal_vertical_tabs == Some(true)) == right
@@ -1338,7 +1366,7 @@ impl App {
                 };
                 // 字体菜单只看列表中的第一个字体，「后备字体」看其余的字体。
                 let list = winc_config::font_list(self.font_value(*setting).as_deref());
-                let name = |i: usize| winc_render::installed_fonts().get(i).map(|f| &*f.name);
+                let name = |i: usize| cpui_render::installed_fonts().get(i).map(|f| &*f.name);
                 match command {
                     MenuCommand::Font(i) => name(i).is_some_and(|n| list.first() == Some(&n)),
                     MenuCommand::FallbackFont(i) => {

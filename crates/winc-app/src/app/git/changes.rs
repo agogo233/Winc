@@ -14,6 +14,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use ropey::Rope;
 
+use cpui_render::Rect;
 use winc_core::diff::{self, LineHunk};
 use winc_core::{Change, EditKind, Lines, Transaction};
 use winc_editor::diff_view::inline_marks;
@@ -21,9 +22,9 @@ use winc_editor::encoding::decode_known;
 use winc_editor::format::Cancel;
 use winc_editor::{DocumentId, LARGE_FILE, looks_binary};
 use winc_i18n::t;
-use winc_render::Rect;
 
 use crate::layout::{GIT_LANE, Ruler};
+use crate::theme::GUTTER_MARK_STRIP;
 
 use crate::app::{App, UserEvent};
 
@@ -31,14 +32,20 @@ use crate::app::{App, UserEvent};
 ///
 /// 取自调参：宽于 1 像素，非整数缩放时不会模糊成两个像素宽的淡色条。
 pub(crate) const MARK_W: f32 = 3.0;
-/// 改动标记的点击判定宽度（逻辑像素）。
+/// 显示行号时改动标记的点击判定宽度（逻辑像素）。
 ///
 /// 取自调参：宽于色条以便点中，且不延伸到右侧的折叠箭头。
 const MARK_HIT_W: f32 = 7.0;
+/// 隐藏行号时改动标记距标记栏左边缘的距离（逻辑像素，取自调参）：加粗的标记仍在标记栏内。
+const NARROW_MARK_INSET: f32 = 1.0;
 
-/// 返回行号栏中改动标记的左边界（逻辑像素），位于行号与折叠箭头之间的空隙。
-pub(crate) fn mark_x(gutter: Rect) -> f32 {
-    crate::app::fold_column(gutter).x + 2.0
+/// 返回改动标记的左边界（逻辑像素），以折叠列或独立标记栏为基准。
+pub(crate) fn mark_x(gutter: Rect, line_numbers: bool) -> f32 {
+    if line_numbers {
+        crate::app::fold_column(gutter).x + 2.0
+    } else {
+        gutter.right() - GUTTER_MARK_STRIP + NARROW_MARK_INSET
+    }
 }
 
 /// 后台计算完成的改动。
@@ -472,8 +479,13 @@ impl App {
             return None;
         }
         let l = self.layout;
-        let left = mark_x(l.gutter) - 2.0;
-        if !(left..left + MARK_HIT_W).contains(&x) || y < l.text.y || y > l.text.bottom() {
+        let hit = if !self.line_numbers_shown() {
+            l.gutter.right() - GUTTER_MARK_STRIP..l.text.x + self.text_pad()
+        } else {
+            let left = mark_x(l.gutter, true) - 2.0;
+            left..left + MARK_HIT_W
+        };
+        if !hit.contains(&x) || y < l.text.y || y > l.text.bottom() {
             return None;
         }
         // 与绘制一致：只看预览时不画行号栏，此前算好的改动不在原来的位置响应。
