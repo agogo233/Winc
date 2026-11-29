@@ -83,8 +83,8 @@ jobs:
           cargo build --release --locked --target "$TARGET" -p winc -p winc-pty
           cargo xtask icons "target/$TARGET/release/bundle/icons"
 
-      # The remote server runs on Linux hosts whatever system this package is for. It is static and
-      # has no C code, so the linker bundled with Rust builds every architecture on any runner.
+      # The two Linux servers are static and need no C code, so they build on this runner; the two
+      # Windows servers need its SDK. The macOS servers come from the macOS job above.
       - name: Compile remote server
         run: cargo xtask server
 
