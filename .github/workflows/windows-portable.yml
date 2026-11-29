@@ -22,7 +22,36 @@ env:
   TARGET: x86_64-pc-windows-msvc
 
 jobs:
+  # Mach-O servers need Apple's SDK, so only a macOS runner builds them; the Windows job takes
+  # the other four from its own `cargo xtask server`.
+  macos-servers:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 0
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/build-setup
+        with:
+          target: aarch64-apple-darwin
+          source-sha: ${{ github.sha }}
+      - name: Compile remote servers
+        run: cargo xtask server darwin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: remote-servers-macos
+          path: target/remote-server/winc-server-*
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+
   build:
+    needs: [macos-servers]
     runs-on: windows-2022
     timeout-minutes: 60
     defaults:
@@ -71,6 +100,13 @@ jobs:
       - name: Fetch console host
         shell: pwsh
         run: ./release/windows/conpty.ps1 -Destination "target/$env:TARGET/release"
+
+      # The two Mach-O servers come from the macOS job; they cannot link on a Windows runner.
+      - name: Download macOS remote servers
+        uses: actions/download-artifact@v8
+        with:
+          name: remote-servers-macos
+          path: target/remote-server
 
       - name: Package portable
         shell: pwsh
