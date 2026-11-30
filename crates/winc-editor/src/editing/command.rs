@@ -453,12 +453,10 @@ impl Document {
         let code = start
             .and_then(LineState::embedded_language)
             .unwrap_or(language);
-        if matches!(start, Some(LineState::Frontmatter { .. })) {
+        if start.is_some_and(LineState::in_frontmatter) {
             let closes = |line| {
                 is_fence(text, line)
-                    && state(line).is_some_and(|s| {
-                        matches!(s, LineState::Frontmatter { .. }) && !s.is_quoted()
-                    })
+                    && state(line).is_some_and(|s| s.in_frontmatter() && !s.is_quoted())
             };
             if let Some(close) = (first..=last).find(|&line| closes(line)) {
                 last = close.saturating_sub(1);
@@ -619,7 +617,7 @@ fn insert(text: &impl Lines, sel: Selection, s: &str, language: &Language) -> Tr
     }
 
     let skips = matches!(c, ')' | ']' | '}' | '"' | '\'' | '`')
-        || (language.markdown && CJK_PAIRS.iter().any(|p| p.1 == c));
+        || (language.cjk_pairs && CJK_PAIRS.iter().any(|p| p.1 == c));
     if !wrapping && skips && next == Some(c) {
         return Transaction::new(
             Vec::new(),
@@ -641,8 +639,8 @@ fn insert(text: &impl Lines, sel: Selection, s: &str, language: &Language) -> Tr
         // 紧跟在单词之后的引号多用作撇号（如 don't），不补全；紧跟在同种引号之后时通常是在
         // 输入连续引号（```、"""），同样不补全。
         '"' | '\'' | '`' => (wrapping || !follows_word_or_quote(prev, c)).then_some(c),
-        // 中文括号和引号在 Markdown 中自动补全；其他语言中有选区时也包住选区。
-        _ if (language.markdown || wrapping) && cjk_close.is_some() => cjk_close,
+        // 中文括号和引号在支持中文标点的语言中自动补全；其他语言中有选区时也包住选区。
+        _ if (language.cjk_pairs || wrapping) && cjk_close.is_some() => cjk_close,
         _ if wrapping && language.surround.contains(&c) => Some(c),
         _ => None,
     };
@@ -711,7 +709,7 @@ fn inside_empty_pair(text: &impl Lines, sel: Selection, language: &Language) -> 
         ('"', '"') => quotes_pair(text, sel.head, open),
         ('\'', '\'') => language.single_quote_string && quotes_pair(text, sel.head, open),
         ('`', '`') => language.backtick_string && quotes_pair(text, sel.head, open),
-        pair => language.markdown && CJK_PAIRS.contains(&pair),
+        pair => language.cjk_pairs && CJK_PAIRS.contains(&pair),
     }
 }
 

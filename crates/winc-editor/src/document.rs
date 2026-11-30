@@ -470,6 +470,9 @@ pub struct Document {
     pub id: DocumentId,
     /// 对应的磁盘文件；未命名文档和输出标签没有路径。
     pub path: Option<PathBuf>,
+    /// 打开此标签时选用的、与文档路径写法不同的路径（例如指向该文件的符号链接），供文件树定位；
+    /// 与文档路径相同时为 `None`。可能已经失效，使用前核对它仍指向该文档。
+    pub opened_path: Option<PathBuf>,
     /// 当前选区；`anchor` 与 `head` 相同时表示光标。
     ///
     /// 有多个光标时是其中的主选区，其余的见 `Document::extra`。
@@ -637,6 +640,7 @@ impl Document {
         Self {
             id,
             path: None,
+            opened_path: None,
             selection: Selection::default(),
             goal_cell: None,
             history: History::default(),
@@ -1318,6 +1322,12 @@ impl Document {
     /// 最近一次读写时磁盘文件的修改时间。
     pub fn disk_mtime(&self) -> Option<Stamp> {
         self.disk_mtime
+    }
+
+    /// 最近一次读写时磁盘文件的修改时间和长度（字节）。文件每被读写一次都可能改变，按磁盘上的
+    /// 内容算出的结果（例如与已保存版本的改动）据此判断是否过时。
+    pub fn disk_stamp(&self) -> (Option<Stamp>, u64) {
+        (self.disk_mtime, self.disk_len)
     }
 
     /// 恢复备份中上次未保存的内容，返回备份写入后磁盘文件是否被外部修改；无法恢复时返回 `None`。
