@@ -27,6 +27,7 @@ cmd-open-project = Open Project…
 cmd-remote-connect = Remote: Connect to SSH Host…
 cmd-remote-disconnect = Remote: Disconnect
 cmd-open-recent = Open Recent…
+cmd-open-recent-file = Open Recent File…
 cmd-open-wsl-folder = Open WSL Folder
 cmd-save = Save
 cmd-save-as = Save As…
@@ -38,9 +39,11 @@ cmd-split-right = Split Right
 cmd-split-down = Split Down
 cmd-move-to-split-right = Move to New Split Right
 cmd-move-to-split-down = Move to New Split Below
+cmd-move-to-new-window = Move to New Window
 cmd-unsplit = Join All Splits
 cmd-next-pane = Next Split
 cmd-previous-pane = Previous Split
+cmd-toggle-expanded-pane = Toggle Expanded Split
 cmd-split-terminal = Split Terminal
 cmd-move-terminal-to-group = Terminal: Move to New Group
 cmd-move-terminal-to-other-dock = Terminal: Move to Other Panel
@@ -367,13 +370,17 @@ cmd-cli-usage =
 
       winc                  Restore the last opened folder
       winc .                Open the current folder
-      winc file:line[:col]  Open a file and go to that line
+      winc file:line[:col]  Open a file and go to that line; a range also works (file:10-20)
       winc new-file         Open a file that doesn’t exist yet; it’s created on save
       winc ssh://host/folder [ssh://host/file:line[:col]]
                             Open a folder on a remote host and files in it (needs the Remote module)
       winc -                Read standard input (e.g. cargo build 2>&1 | winc -)
+      -g, --goto file:line[:col]
+                            Same as file:line[:col], for tools that call the editor this way
       -d, --diff file1 file2
                             Compare two files side by side; repeatable (e.g. git difftool: winc -w -d "$LOCAL" "$REMOTE")
+      -m, --merge current incoming base result
+                            Three-way merge, resolving conflicts in the result file (e.g. git mergetool: winc -w -m "$LOCAL" "$REMOTE" "$BASE" "$MERGED")
       -w, --wait            Exit after all of the files’ tabs are closed (e.g. git config core.editor "winc -w")
       -n, --new-instance    Start a separate process instead of handing off to the running Winc
       -h, --help            Show this help
@@ -387,6 +394,8 @@ cmd-cli-ssh-folders = Only one ssh:// argument can be a folder; the others must 
 cmd-cli-wait-needs-file = --wait requires a file
 cmd-cli-diff-needs-files = --diff requires two files
 cmd-cli-diff-not-file = “{ $path }” doesn’t exist or isn’t a file; --diff compares existing files only
+cmd-cli-merge-needs-files = --merge requires four files: current, incoming, base and result
+cmd-cli-merge-not-file = “{ $path }” doesn’t exist or isn’t a file; --merge merges existing files only
 cmd-cli-wsl-needs-name = --wsl requires a distribution name
 cmd-cli-wait-needs-openable-file = --wait requires at least one file that can be opened
 cmd-cli-wait-folder = “{ $path }” is a folder; --wait can only open files
