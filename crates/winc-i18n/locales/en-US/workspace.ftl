@@ -303,6 +303,7 @@ workspace-remote-failed = Couldn’t connect to { $host }: { $error }
 workspace-remote-not-project = “{ $name }” isn’t a folder or project file
 workspace-remote-no-server = the installation is missing the remote server program; reinstall Winc
 workspace-remote-unsupported-system = the host’s system ({ $system }) is not supported
+workspace-remote-install-timed-out = installing the server program timed out
 workspace-remote-disabled = Couldn’t open: the SSH Remote module is turned off
 workspace-remote-lost = The connection to { $host } was lost
 workspace-remote-error-lost = the connection to the remote host was lost
@@ -440,6 +441,7 @@ workspace-status-update-pacman = Run sudo pacman -Syu to update Winc
 workspace-status-update-scoop = Run scoop update winc to update Winc
 workspace-status-not-shown = Not shown: { $features }
 workspace-status-position-selected = { $position } ({ $count } selected)
+workspace-status-position-lines = { $position } ({ $lines } lines, { $count } selected)
 workspace-status-words =
     { $count ->
         [one] { $count } word
@@ -503,6 +505,7 @@ workspace-open-default-app-failed = Couldn’t open with the default app: { $err
 workspace-reveal-failed = { $action } failed: { $error }
 workspace-add-folder-none = Open a folder first
 workspace-add-folder-overlaps = That folder is already in the project, or contains one of its folders
+workspace-exclude-invalid = Some excluded file patterns aren’t valid: { $patterns }
 workspace-add-folder-failed = Couldn’t add “{ $name }”: { $error }
 workspace-add-folder-skipped = These folders are no longer available and were not restored: { $names }
 workspace-project-saved = Saved project “{ $name }”
@@ -519,7 +522,7 @@ workspace-project-invalid = “{ $name }” isn’t a valid project file
 workspace-project-write-failed = Couldn’t update project file “{ $name }”: { $error }
 workspace-group-rename-title = Rename Project
 workspace-group-rename-label = Name
-workspace-group-rename-placeholder = Leave empty to use the first folder’s name
+workspace-group-rename-placeholder = Leave empty to use the original name
 workspace-group-rename-button = Rename
 workspace-group-count = { $name } +{ $count }
 workspace-drop-folder-ask = Add “{ $name }” as a folder, or open it?
@@ -546,6 +549,11 @@ workspace-save-admin-failed = Writing as administrator failed
 workspace-save-admin-unavailable = Can’t ask for administrator rights: no authorization agent (pkexec) is available
 workspace-save-admin-prompt = Winc wants to save “{ $name }” as administrator.
 workspace-saved = Saved { $name }
+workspace-move-saving-one = “{ $name }” is still saving and wasn’t moved to the new window
+workspace-move-saving-many = { $count ->
+        [one] { $count } file is still saving and wasn’t moved to the new window
+       *[other] { $count } files are still saving and weren’t moved to the new window
+    }
 workspace-drop-to-open = Drag a file or folder into the window to open it
 workspace-picker-unavailable = No file chooser is available. Install xdg-desktop-portal, or drag files into the window to open them
 workspace-picker-failed = Couldn’t open the file chooser: { $error }
@@ -600,3 +608,8 @@ workspace-stdin-read-failed = Couldn’t read standard input: { $error }
 workspace-stdin-truncated = Only the first { $size } MB of standard input was read
 workspace-backup-locked = This folder is open in another Winc window; unsaved changes in this window won’t be backed up automatically
 workspace-backup-failed = Couldn’t back up unsaved changes: { $error }
+
+workspace-recent-clear = Clear
+workspace-recent-clear-title = Clear Recent?
+workspace-recent-clear-detail = Only recent records will be removed. Files and folders on disk will stay as they are.
+workspace-recent-remote = { $name } ({ $host })

@@ -108,6 +108,10 @@ impl App {
             self.hits.project,
             self.outline_divider(),
         ];
+        // 大纲在编辑区右侧时，那一栏的顶部与顶栏同高。
+        if self.outline_on_right() {
+            client.push(l.outline);
+        }
         // 不由应用绘制标题栏时没有窗口按钮，`window_control_rects` 返回的矩形不对应任何控件。
         if self.window.controls {
             client.extend(self.window_control_rects().map(|(r, _)| r));
@@ -140,7 +144,7 @@ impl App {
         client
     }
 
-    /// 前台窗格标签栏中的控件：标签、新建和列表按钮、预览切换与浏览器按钮。
+    /// 前台窗格标签栏中的控件，包括终端和日志的「移至面板」按钮。
     pub(in crate::app) fn tab_bar_controls(&self) -> Vec<cpui_render::Rect> {
         let l = &self.layout;
         let mut controls = vec![self.tabs.new_tab];
@@ -160,7 +164,7 @@ impl App {
         if self.browser_page().is_some() {
             controls.push(l.browser);
         }
-        if self.editor.active().is_some_and(|doc| doc.terminal) {
+        if l.terminal_return.w > 0.0 {
             controls.push(l.terminal_return);
         }
         controls
@@ -1231,7 +1235,11 @@ impl App {
         } else if matches!(self.pointer.drag, Drag::OutlineDivider { .. })
             || self.pointer.hover == Hover::OutlineDivider
         {
-            CursorIcon::RowResize
+            if self.outline_on_right() {
+                CursorIcon::ColResize
+            } else {
+                CursorIcon::RowResize
+            }
         } else if let Some(axis) = self.pane_divider_axis() {
             match axis {
                 winc_editor::panes::Axis::Row => CursorIcon::ColResize,

@@ -27,15 +27,24 @@ fn the_start_page_opens_the_clone_dialog_when_git_is_enabled() {
     assert!(app.overlays.form_dialog.is_some());
 }
 
+/// 打开了目录但没有标签时，欢迎页上的操作可以点击，执行对应的命令（#923）。
 #[test]
-#[ignore = "截图，手动运行"]
-fn shoot_start_page_clone_entry() {
-    for (theme, dark) in [("light", false), ("dark", true)] {
-        let mut app = blank_app(dark);
-        shoot(&mut app, &format!("start-page-git-off-{theme}"));
-        app.config.git_enabled = Some(true);
-        shoot(&mut app, &format!("start-page-git-on-{theme}"));
-    }
+fn the_welcome_page_runs_the_clicked_command() {
+    use crate::keymap::Action;
+
+    let dir = sample_folder("welcome-click");
+    let mut app = app_with(&dir, false);
+    paint(&mut app);
+    assert!(app.editor.documents.is_empty());
+    let new_file = StartAction::Command(Action::NewFile);
+    let row =
+        (app.hits.start.iter()).find_map(|&(row, action)| (action == new_file).then_some(row));
+    let row = row.unwrap();
+    app.on_mouse_move(row.x + 10.0, row.y + 10.0);
+    app.on_mouse_down(MouseButton::Left);
+    app.on_mouse_up(MouseButton::Left);
+    assert_eq!(app.editor.documents.len(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -381,6 +390,7 @@ fn switching_folders_keeps_each_folders_tabs() {
             MenuCommand::OpenProject,
             MenuCommand::AddFolder,
             MenuCommand::SaveProject,
+            MenuCommand::RenameGroup,
             MenuCommand::CloseFolder
         ]
     );
@@ -416,7 +426,7 @@ fn switching_folders_keeps_each_folders_tabs() {
     let folder_icon = crate::app::input::context_menu::MenuIcon::Folder;
     assert_eq!(
         icons,
-        [Some(folder_icon), None, None, None, None, None, None]
+        [Some(folder_icon), None, None, None, None, None, None, None]
     );
     let row = popup.row_rects[0];
     let image = app.frame.renderer.as_ref().unwrap().snapshot().unwrap();

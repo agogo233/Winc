@@ -513,6 +513,7 @@ fn connect(
         ConnectError::Unsupported(system) => {
             t!("workspace-remote-unsupported-system", system = system)
         }
+        ConnectError::TimedOut => t!("workspace-remote-install-timed-out").to_owned(),
         other => other.to_string(),
     };
     // 已知是登录 shell 为 cmd 或 PowerShell 的 Windows 主机时直接用那里的命令，不再先探测一次。
@@ -977,21 +978,6 @@ impl App {
     fn remote_stage(&self) -> Option<Stage> {
         let stage = *(self.remote.stage.lock()).unwrap_or_else(PoisonError::into_inner);
         stage.filter(|_| self.remote.connecting.is_some())
-    }
-
-    /// 测试用：让连接对话框显示连接 `host` 到了阶段 `stage`（`None` 表示还在连接网络或登录），
-    /// 不实际连接。连接中各阶段一闪而过，截图借此检查每一种状态。
-    #[cfg(test)]
-    pub(in crate::app) fn pretend_connecting(&mut self, host: &str, stage: Option<Stage>) {
-        if let Some(dialog) = &mut self.overlays.form_dialog {
-            dialog.running = Some(CONNECTING);
-        }
-        self.remote.connecting = Target::with_port(host, None);
-        *self
-            .remote
-            .stage
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = stage;
     }
 
     /// 连接到达了新的阶段：更新右上角的提示；连接对话框按钮上的字在绘制时读取。
@@ -1464,12 +1450,11 @@ Host -oProxyCommand=x a;b
         // 那台主机上登录 shell 的 `PATH` 和按名字查找程序：格式化工具由此找到。
         let path = winc_editor::remote_env::login_path(&home).unwrap();
         assert!(path.split(':').any(|dir| dir == "/usr/bin"), "{path}");
-        let sh = winc_editor::remote_env::find_program(&home, "sh").unwrap();
+        let names = ["sh".to_owned(), "winc-no-such-tool".to_owned()];
+        let found = winc_editor::remote_env::find_programs(&target, &names).unwrap();
+        let sh = found[0].as_deref().unwrap();
         assert!(sh.is_absolute() && sh.ends_with("sh"), "{}", sh.display());
-        assert_eq!(
-            winc_editor::remote_env::find_program(&home, "winc-no-such-tool"),
-            None
-        );
+        assert_eq!(found[1], None);
 
         // shell 集成脚本在连接之后写到那台主机上，只有用户本人可以读；shell 随后列出。
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);

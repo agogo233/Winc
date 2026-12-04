@@ -153,6 +153,7 @@ fn draw_search_bar(
     // 按改动对齐），预览上也用不了（没有「行」），置灰。
     let on = app.bars.find.filter_lines;
     let filter_usable = app.editor.active().is_none_or(|d| d.diff.is_none())
+        && !app.combined_active()
         && !app.markdown_focused()
         && !app.markdown_live();
     draw_toggle(
@@ -356,6 +357,9 @@ pub(super) fn draw_picker(app: &mut App, frame: &mut Frame<'_>) {
         } else if app_mut.overlays.picker.languages {
             let count = winc_syntax::languages().len();
             t!("workspace-picker-languages", count = count)
+        } else if let Some(list) = &app_mut.overlays.picker.python {
+            let count = list.found.len();
+            t!("terminal-python-count", count = count)
         } else if app_mut.overlays.picker.notices {
             let count = app_mut.notices.history().len();
             t!("workspace-picker-notices", count = count)
@@ -397,6 +401,8 @@ pub(super) fn draw_picker(app: &mut App, frame: &mut Frame<'_>) {
         t!("workspace-picker-recent-files-placeholder")
     } else if app.overlays.picker.languages {
         t!("workspace-picker-languages-placeholder")
+    } else if app.overlays.picker.python.is_some() {
+        t!("terminal-python-placeholder")
     } else if app.overlays.picker.notices {
         t!("workspace-picker-notices-placeholder")
     } else if app.overlays.picker.remote.is_some() {
@@ -452,6 +458,10 @@ pub(super) fn draw_picker(app: &mut App, frame: &mut Frame<'_>) {
     }
     if app.overlays.picker.languages {
         draw_language_rows(app, frame, &parts);
+        return;
+    }
+    if app.overlays.picker.python.is_some() {
+        draw_python_rows(app, frame, &parts);
         return;
     }
     if app.overlays.picker.notices {
@@ -857,6 +867,68 @@ fn draw_language_rows(app: &App, frame: &mut Frame<'_>, parts: &PickerParts) {
     }
 }
 
+/// 绘制 Python 解释器：每行开头是 Python 的图标（「自动选择」没有），名字中命中查询的字标出，
+/// 右侧淡色写出路径，当前的选择后面打勾。路径过长时从中间截短，最多占行宽的一半。
+fn draw_python_rows(app: &App, frame: &mut Frame<'_>, parts: &PickerParts) {
+    use crate::app::terminal::python::picker::PythonRow;
+    let p = &*app.palette;
+    let list = parts.list;
+    let Some(python) = app.overlays.picker.python.as_ref() else {
+        return;
+    };
+    if app.overlays.picker.hits.is_empty() {
+        let row = Rect::new(list.x, list.y, list.w, list.h.min(PICKER_ROW));
+        let message = t!("terminal-python-none");
+        ui_text(
+            frame,
+            app,
+            list.x + PICKER_TEXT_X,
+            row,
+            message,
+            p.text_dim,
+            list,
+        );
+        return;
+    }
+    let chosen = app.chosen_python();
+    let language = winc_syntax::languages().iter().find(|l| l.id == "python");
+    let scroll = drawn_scroll(app.overlays.picker.scroll);
+    for i in parts.visible(scroll, app.overlays.picker.hits.len()) {
+        let Some(item) = python.row(app.overlays.picker.hits[i]) else {
+            continue;
+        };
+        let row = parts.row(i, scroll);
+        let clip = row.intersect(list);
+        draw_pick_row(app, frame, row, i, clip);
+        let cy = icon_center_y(app, row, app.fonts.ui);
+        let current = match item {
+            PythonRow::Auto => chosen.is_none(),
+            PythonRow::Interpreter(found) => chosen.as_ref() == Some(&found.python),
+        };
+        if let (PythonRow::Interpreter(_), Some(language)) = (item, language) {
+            let (glyph, color) = p.language_icon(language);
+            icons::file(frame, (row.x + PICKER_ICON_X, cy - 7.5), glyph, color, clip);
+        }
+        let mut right = row.right() - 14.0;
+        if current {
+            right -= 9.0;
+            icons::check(frame, (right + 4.5, cy), 9.0, p.accent, clip);
+            right -= 12.0;
+        }
+        let detail = python.detail(item);
+        let size = app.fonts.ui_small;
+        let detail = crate::view::ellipsize(frame, &detail, size, row.w / 2.0);
+        right -= frame.measure(Font::ui(size), &detail);
+        ui_text_small(frame, app, right, row, &detail, p.text_dim, clip);
+        right -= 16.0;
+        let title = python.title(item);
+        let marked = app.python_matched(i);
+        let at = (row.x + PICKER_TEXT_X, row);
+        let clip = Rect::new(clip.x, clip.y, (right - clip.x).max(0.0), clip.h);
+        marked_label(frame, app, app.fonts.ui, at, &title, &marked, p.text, clip);
+    }
+}
+
 /// 绘制最近的提示：每行开头是提示种类的图标，消息中命中查询的字标出，右侧淡色写出显示的时间。
 fn draw_notice_rows(app: &App, frame: &mut Frame<'_>, parts: &PickerParts) {
     let p = &*app.palette;
@@ -1011,7 +1083,7 @@ fn draw_folder_rows(
     let p = &*app.palette;
     let list = parts.list;
     if app.overlays.picker.hits.is_empty() {
-        let root = app.editor.root();
+        let root = app.session_path();
         let other = app.state.recent.iter().any(|f| Some(f.as_path()) != root);
         let message = if other || !app.state.recent_files.is_empty() {
             t!("workspace-picker-no-matching-folders")
@@ -1026,7 +1098,7 @@ fn draw_folder_rows(
 
     let mut hits = Vec::new();
     let scroll = drawn_scroll(app.overlays.picker.scroll);
-    let parents = crate::app::parents(&app.state.recent);
+    let parents = app.recent_folder_parents();
     let file_parents = crate::app::parents(&app.state.recent_files);
     for i in parts.visible(scroll, app.overlays.picker.hits.len()) {
         let index = app.overlays.picker.hits[i];
@@ -1054,7 +1126,14 @@ fn draw_folder_rows(
         let x = row.x + PICKER_ICON_X + (icons::FILE_WIDTH - icons::FOLDER_WIDTH) / 2.0;
         let name = match entry {
             Recent::Folder(folder) => {
-                if app.recent_group(folder).is_some() {
+                if crate::app::recent_host(folder).is_some() {
+                    icons::server(
+                        frame,
+                        (x + icons::FOLDER_WIDTH / 2.0, cy),
+                        p.text_muted,
+                        clip,
+                    );
+                } else if app.recent_group(folder).is_some() {
                     icons::folders(frame, (x, cy - 6.0), p.folder, clip);
                 } else {
                     icons::folder(frame, (x, cy - 6.0), false, p.folder, clip);
@@ -1090,7 +1169,9 @@ fn draw_folder_rows(
             Recent::File(_) => None,
         };
         let tag_w = tag.map_or(0.0, |tag| 6.0 + frame.measure(Font::ui(app.fonts.ui), tag));
-        let room = (close.x - 8.0 - tag_w - (row.x + PICKER_TEXT_X)).max(0.0);
+        let width = close.x - 8.0 - (row.x + PICKER_TEXT_X);
+        let parent_w = recent_parent_space(frame, parent, app.fonts.ui_small, width);
+        let room = (width - tag_w - parent_w).max(0.0);
         let shown = ellipsize(frame, &name, app.fonts.ui, room);
         let marks = if shown.len() == name.len() {
             in_name

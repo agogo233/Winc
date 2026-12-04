@@ -44,7 +44,7 @@ mod terminal;
 mod tooltip;
 mod workspace;
 
-pub(crate) use editor::{LineTokens, MinimapRows, RulerCache};
+pub(crate) use editor::{LineTokens, MinimapCache, RulerCache};
 use fields::*;
 use overlays::{draw_conflict, draw_goto, draw_notice_stack, draw_picker, draw_search};
 use status::draw_status;
@@ -175,6 +175,9 @@ pub fn draw(app: &mut App, frame: &mut Frame<'_>) {
     // 拆分后最后画前台窗格：浮层和各区域记下的位置都是它的。
     app.draw_panes(|app, front| draw_pane(app, frame, front));
     draw_pane_dividers(app, frame);
+    if app.outline_on_right() {
+        workspace::outline::draw_outline(app, frame);
+    }
     // 窗格增减后，变化之前的画面在新布局上淡出。
     app.draw_pane_motion(frame);
     draw_tab_drop(app, frame);
@@ -338,6 +341,9 @@ fn draw_island_corners(app: &App, frame: &mut Frame<'_>, editor: bool, sidebar: 
         if card.h > 0.0 && card.w > 0.0 {
             round_island(app, frame, card);
         }
+    }
+    if app.outline_on_right() && l.outline.h > 0.0 && l.outline.w > 0.0 {
+        round_island(app, frame, l.outline);
     }
     if l.git_panel.h > 0.0 {
         round_island(app, frame, l.git_panel);
@@ -1083,8 +1089,20 @@ fn truncate_end<'a>(frame: &mut Frame<'_>, text: &'a str, size: f32, max: f32) -
 
 /// 把字号为 `size` 的界面文本截短到 `max`（逻辑像素）以内，超出时从中间截断，保留开头和
 /// 结尾（例如文件扩展名）。
-fn ellipsize<'a>(frame: &mut Frame<'_>, text: &'a str, size: f32, max: f32) -> Cow<'a, str> {
+pub(crate) fn ellipsize<'a>(
+    frame: &mut Frame<'_>,
+    text: &'a str,
+    size: f32,
+    max: f32,
+) -> Cow<'a, str> {
     fit(frame, text, size, max, true)
+}
+
+/// 为需要区分的路径预留最多一半行宽。
+fn recent_parent_space(frame: &mut Frame<'_>, parent: &Parent, size: f32, width: f32) -> f32 {
+    parent.keep.map_or(0.0, |keep| {
+        (frame.measure(Font::ui(size), &parent.text[keep..]) + 16.0).min(width.max(0.0) / 2.0)
+    })
 }
 
 /// 把最近目录的上级目录 `parent` 截短到 `max`（逻辑像素）宽以内，字号为 `size`。

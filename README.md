@@ -86,7 +86,7 @@ On Arch Linux and Arch-based distributions such as CachyOS and Omarchy (x86_64),
 sudo pacman -S winc
 ```
 
-To use the signed winc repository instead, run this command. It adds the repository ahead of the others so that pacman installs and updates winc from it; running it again reorders an earlier setup.
+To use the signed winc repository instead, which also serves Arch Linux ARM (aarch64), run this command. It adds the repository ahead of the others so that pacman installs and updates winc from it; running it again reorders an earlier setup.
 
 ```bash
 curl --proto '=https' --tlsv1.2 -fLO https://winc.si/releases/arch/install-arch.sh && sudo bash install-arch.sh
@@ -98,6 +98,7 @@ The portable ZIP keeps settings and state in the `data` folder beside `winc.exe`
 
 ```bash
 winc .                  # open the current folder
+winc -a .               # add the current folder to the current window
 winc file.rs:12:5       # open a file at a line and column
 winc --wait file        # wait until the tab closes, for example as the Git editor
 cargo build 2>&1 | winc -   # read standard input

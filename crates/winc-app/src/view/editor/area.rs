@@ -65,12 +65,13 @@ pub(super) fn draw_text_area(app: &mut App, frame: &mut Frame<'_>, index: usize)
     let origin_x = layout.text.x + pad - doc.scroll_x;
     let span = (origin_x, layout.text.right(), app.metrics.cell);
     let read_cap = line_read_cap(doc, columns.is_some(), span, (layout.text.x, tab_width));
-    // 括号对解析只在需要绘制引导线时构建；大文件不解析，也不绘制引导线。
+    // 括号对解析只在需要绘制引导线时构建，每帧与高亮状态的推算一样最多分析
+    // `HIGHLIGHT_BUDGET` 行；大文件不解析，也不绘制引导线。
     let vertical_guides = app.config.bracket_pair_guides.unwrap_or_default();
     if vertical_guides == BracketGuides::Off || doc.is_large() {
         doc.clear_brackets();
     } else {
-        doc.update_brackets(tab_width);
+        app.caches.highlight_pending |= doc.update_brackets(tab_width, HIGHLIGHT_BUDGET);
     }
     let mut pending = false;
     let states: Vec<Option<LineState>> = segments
@@ -272,10 +273,18 @@ pub(super) fn draw_text_area(app: &mut App, frame: &mut Frame<'_>, index: usize)
             Rect::new(layout.editor.x, top, layout.editor.w, h.max(0.0))
         });
         // 专注模式：光标所在段落以外的行画得淡一些。
-        let focus = (app.markdown_focus() && app.focus == Focus::Editor)
+        let at = doc.selection.head;
+        let focus = (app.focus == Focus::Editor)
             .then(|| text.rope())
             .flatten()
-            .map(|rope| crate::app::preview::markdown::paragraph_lines(rope, doc.selection.head));
+            .and_then(|rope| {
+                if app.markdown_focus() {
+                    Some(crate::app::preview::markdown::paragraph_lines(rope, at))
+                } else {
+                    app.latex_focus()
+                        .then(|| crate::app::preview::latex::paragraph_lines(rope, at))
+                }
+            });
         // 每一段都从行首的高亮状态开始绘制：精确状态，或尚未推算到时的近似状态。
         for (range, start) in segments.iter().zip(&states) {
             let mut state = start.unwrap_or(LineState::Normal);

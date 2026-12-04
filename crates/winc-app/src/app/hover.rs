@@ -172,6 +172,7 @@ impl Hover {
                         | StatusItem::Settings
                 )
                 | Hover::StatusMessage
+                | Hover::Start(StartAction::Recent(_) | StartAction::RecentFile(_))
                 | Hover::TreeMore
                 | Hover::GitPanel(
                     git::panel::PanelHit::ToEditor
@@ -220,6 +221,7 @@ impl Hover {
                     git::log::LogTarget::CopyOid
                         | git::log::LogTarget::Refresh
                         | git::log::LogTarget::DetailsToggle
+                        | git::log::LogTarget::FilesFoldAll
                         | git::log::LogTarget::Avatar(_)
                         | git::log::LogTarget::Row(_)
                         | git::log::LogTarget::File(_)
@@ -279,6 +281,7 @@ impl Hover {
                         | DiffTarget::Collapse
                         | DiffTarget::FilesToggle
                         | DiffTarget::FilesLayout
+                        | DiffTarget::FilesFoldAll
                         | DiffTarget::File(_)
                         | DiffTarget::Revert(_)
                         | DiffTarget::Include(_)

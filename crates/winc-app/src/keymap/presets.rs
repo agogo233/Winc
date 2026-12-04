@@ -299,7 +299,7 @@ pub(super) const IDEA: &[PresetRow] = &[
     row(ChangesRollback, Changes, &["alt+cmd+z"], &["ctrl+alt+z"]),
     row(
         MaximizeTerminal,
-        Terminal,
+        Everywhere,
         &["shift+cmd+'"],
         &["ctrl+shift+'"],
     ),
@@ -483,8 +483,17 @@ pub(super) const IDEA: &[PresetRow] = &[
     // 排在编辑提交说明之后：日志中的 F2 编辑提交说明，其余位置转到下一处问题。
     row(LspNextProblem, Editor, &["f2"], &["f2"]),
     row(LspPreviousProblem, Editor, &["shift+f2"], &["shift+f2"]),
+    row(LatexFocusMode, Editor, &["f8"], &["f8"]),
     row(LspRename, Editor, &["shift+f6"], &["shift+f6"]),
     row(LspCodeActions, Editor, &["alt+enter"], &["alt+enter"]),
+    // 编辑区中优先于查找条的「全部替换」（`⌥⌘↩`），焦点在查找条里时仍是全部替换。
+    row(InsertLineBelow, Editor, &["shift+enter"], &["shift+enter"]),
+    row(
+        InsertLineAbove,
+        Editor,
+        &["alt+cmd+enter"],
+        &["ctrl+alt+enter"],
+    ),
     row(GitGoToChildCommit, Editor, &["left"], &["left"]),
     row(GitGoToParentCommit, Editor, &["right"], &["right"]),
     row(GitPull, Global, &["cmd+t"], &["ctrl+t"]),
@@ -798,6 +807,8 @@ pub(super) const VSCODE: &[PresetRow] = &[
     row(ReplaceInFiles, Global, &["shift+cmd+h"], &["ctrl+shift+h"]),
     row(NextResult, Global, &["f4"], &["f4"]),
     row(PreviousResult, Global, &["shift+f4"], &["shift+f4"]),
+    // 排在下一处问题之前：编辑 LaTeX 源码时 F8 切换专注模式，其余文件转到下一处问题。
+    row(LatexFocusMode, Editor, &["f8"], &["f8"]),
     row(LspNextProblem, Editor, &["f8"], &["f8"]),
     row(LspPreviousProblem, Editor, &["shift+f8"], &["shift+f8"]),
     row(LspHover, Editor, &["cmd+k cmd+i"], &["ctrl+k ctrl+i"]),
@@ -823,6 +834,13 @@ pub(super) const VSCODE: &[PresetRow] = &[
     row(GitRewordCommit, Editor, &["f2"], &["f2"]),
     row(LspRename, Editor, &["f2"], &["f2"]),
     row(LspCodeActions, Editor, &["cmd+."], &["ctrl+."]),
+    row(InsertLineBelow, Editor, &["cmd+enter"], &["ctrl+enter"]),
+    row(
+        InsertLineAbove,
+        Editor,
+        &["shift+cmd+enter"],
+        &["ctrl+shift+enter"],
+    ),
     // 本方案没有提交日志，转到子提交、父提交沿用 IDEA 方案的键。
     row(GitGoToChildCommit, Editor, &["left"], &["left"]),
     row(GitGoToParentCommit, Editor, &["right"], &["right"]),

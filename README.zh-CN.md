@@ -86,7 +86,7 @@ scoop bucket add extras; scoop install extras/winc
 sudo pacman -S winc
 ```
 
-也可以改用 winc 的签名软件源。以下命令添加该软件源并排在其他软件源之前，使 pacman 从中安装和更新 winc；已添加过的再运行一次即可调整顺序。
+也可以改用 winc 的签名软件源，它同时提供 Arch Linux ARM（aarch64）的包。以下命令添加该软件源并排在其他软件源之前，使 pacman 从中安装和更新 winc；已添加过的再运行一次即可调整顺序。
 
 ```bash
 curl --proto '=https' --tlsv1.2 -fLO https://winc.si/releases/arch/install-arch.sh && sudo bash install-arch.sh
@@ -98,6 +98,7 @@ curl --proto '=https' --tlsv1.2 -fLO https://winc.si/releases/arch/install-arch.
 
 ```bash
 winc .                  # 打开当前目录
+winc -a .               # 将当前目录添加到当前窗口
 winc file.rs:12:5       # 打开文件并跳到指定的行和列
 winc --wait file        # 等标签页关闭后再退出，例如作为 Git 的编辑器
 cargo build 2>&1 | winc -   # 读取标准输入

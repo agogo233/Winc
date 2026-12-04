@@ -4,6 +4,7 @@
 
 mod auto_pairs;
 mod fields;
+mod proxy;
 mod transfer;
 
 use std::collections::BTreeMap;
@@ -132,8 +133,11 @@ pub struct Config {
     pub cursor_style: Option<CursorStyle>,
     /// 编辑区和输入框的光标是否闪烁，默认为是；终端光标由 `terminal_cursor_blinking` 决定。
     pub cursor_blinking: Option<bool>,
-    /// 在侧栏文件视图的底部显示大纲（当前文件的函数、类型、标题），默认为是。
+    /// 显示大纲（当前文件的函数、类型、标题），默认为是。
     pub outline: Option<bool>,
+    /// 大纲放在编辑区右侧单独的一栏，而不是侧栏文件视图的底部，默认为否。配置中写作
+    /// `editor.outlinePosition`，取值为 `sidebar` 或 `right`。
+    pub outline_right: Option<bool>,
     /// 何时显示空格和制表符，默认为选中时。
     pub render_whitespace: Option<RenderWhitespace>,
     /// 在行尾标出该行的换行符（LF、CRLF 或 CR），默认为否。
@@ -190,6 +194,9 @@ pub struct Config {
     /// Markdown 预览是否显示行号，默认为是：可编辑的预览在左侧写原文行号，其余预览在代码块中
     /// 写从 1 起的行号。
     pub markdown_line_numbers: Option<bool>,
+    /// Markdown 预览左侧是否显示标题目录（每个标题一条横线，鼠标停留时展开为标题列表），默认
+    /// 为是。
+    pub markdown_outline: Option<bool>,
     /// Markdown 预览是否允许拖动块和列表项调整顺序，默认为否。
     pub markdown_drag: Option<bool>,
     /// Markdown 文件的源代码是否也使用写作快捷键（标题、列表、链接等），默认为是；可编辑的
@@ -203,6 +210,8 @@ pub struct Config {
     pub markdown_selection_toolbar: Option<bool>,
     /// 编译 LaTeX 的程序：完整路径或 `PATH` 里的程序名；未设置时自动查找。
     pub latex_path: Option<String>,
+    /// 编辑 LaTeX 时是否淡化光标所在段落以外的文字（专注模式），默认为否。
+    pub latex_focus: Option<bool>,
     /// 粘贴、拖入 Markdown 的图片的目录，相对文档所在的目录，`${filename}` 表示文档主名；未设置
     /// 时为文档所在的目录。
     pub markdown_image_folder: Option<String>,
@@ -335,6 +344,8 @@ pub struct Config {
     /// 联网的命令（`git`、检查更新、网络图片）是否跟随系统的代理设置，默认为是；环境里已有代理
     /// 变量或 `git` 自己配置了代理时以它们为准。
     pub system_proxy: Option<bool>,
+    /// 联网命令使用的自定义代理地址。无效地址只保留供修改，不用于联网。
+    pub network_proxy: Option<String>,
     /// 是否在光标所在行的末尾淡淡地显示最后修改这一行的作者、时间和提交说明，默认为是。
     pub git_inline_blame: Option<bool>,
     /// 是否在提交视图的更改下方列出最近的提交和提交图，默认为否。
@@ -382,6 +393,14 @@ pub struct Config {
     /// 等待模型响应的最长时间（秒），默认 [`Config::AI_TIMEOUT`]，可用范围见
     /// [`Config::AI_TIMEOUT_RANGE`]。
     pub ai_timeout: Option<u64>,
+    /// 是否验证模型服务的证书，默认验证。
+    pub ai_verify_certificate: Option<bool>,
+    /// 请求模型服务时附加的请求头（名称 → 值），名称相同（不分大小写）时代替内置的请求头。
+    pub ai_headers: BTreeMap<String, String>,
+    /// 文件树、快速打开、全局搜索和目录监视排除的条目（`files.exclude`），按 `.gitignore`
+    /// 的写法；为 `None` 时使用默认的名单（`winc_search::DEFAULT_EXCLUDE`）。项目配置中的规则
+    /// 追加在用户配置之后。
+    pub files_exclude: Option<Vec<String>>,
     /// 保存时先格式化，默认为否。
     pub format_on_save: Option<bool>,
     /// 保存时不格式化的语言（语言的 id）；手动格式化（`⇧⌥F`）仍然生效。
@@ -1077,7 +1096,8 @@ impl Config {
         out
     }
 
-    /// 读取项目配置（`root` 下的 `.winc/config.json`），只认 `format` 一节，其他内容报告后忽略。
+    /// 读取项目配置（`root` 下的 `.winc/config.json`），只认 `format`、`files` 两节，其他内容
+    /// 报告后忽略。
     ///
     /// 文件不存在时返回 `None`；无法读取或无法理解的部分与用户配置相同，退回默认值并报告。
     /// 远端主机上的目录没有项目配置：这里只读本机的文件，项目配置管的格式化也只在本机运行。
@@ -1108,11 +1128,18 @@ impl Config {
         for (key, value) in object {
             if key == "format" {
                 read_section(&mut config, "format", FORMAT, value, &mut problems);
+            } else if key == "files" {
+                read_section(&mut config, "files", FILES, value, &mut problems);
             } else {
                 problems.push(t!("config-project-unsupported-key", key = key.as_str()));
             }
         }
         (config, problems)
+    }
+
+    /// 是否写有可能含凭据的设置：接口密钥、请求头，以及可能带用户名和密码的代理地址。
+    fn has_credentials(&self) -> bool {
+        self.ai_api_key.is_some() || !self.ai_headers.is_empty() || self.network_proxy.is_some()
     }
 
     /// 把相对 `base`（上次读入或写出该文件时的配置）修改过的项写入指定文件，目录不存在时先创建。
@@ -1141,12 +1168,12 @@ impl Config {
         if original.is_none() || comments {
             let path = path.with_extension("json.bak");
             std::fs::write(&path, &old)?;
-            private_if(base.ai_api_key.is_some(), &path)?;
+            private_if(base.has_credentials(), &path)?;
             backup = Some(Backup { path, comments });
         }
         let text = self.render(original.map(|root| (root, base)));
         write_atomic(path, &text)?;
-        private_if(self.ai_api_key.is_some(), path)?;
+        private_if(self.has_credentials(), path)?;
         Ok(Saved {
             config: Config::parse(&text).0,
             backup,
@@ -1174,7 +1201,7 @@ pub struct Backup {
     pub comments: bool,
 }
 
-/// `secret` 为真（写有接口密钥）时把文件 `path` 设为只有本人可以读写，同一台机器上的其他用户
+/// `secret` 为真（配置含有凭据）时把文件 `path` 设为只有本人可以读写，同一台机器上的其他用户
 /// 读不到；其他平台上不做处理。
 ///
 /// # Errors
@@ -1212,7 +1239,7 @@ pub fn themes_dir() -> Option<PathBuf> {
 }
 
 /// 返回项目配置文件的路径：`root`（打开的目录）下的 `.winc/config.json`。
-pub(crate) fn project_config_path(root: &Path) -> PathBuf {
+pub fn project_config_path(root: &Path) -> PathBuf {
     root.join(".winc").join("config.json")
 }
 
