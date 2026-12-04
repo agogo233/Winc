@@ -174,6 +174,8 @@ impl Action {
             RemoveDuplicateLines => t!("cmd-remove-duplicate-lines"),
             RemoveDuplicateLinesKeepLast => t!("cmd-remove-duplicate-lines-keep-last"),
             RemoveEmptyLines => t!("cmd-remove-empty-lines"),
+            RemoveLineBreaks => t!("cmd-remove-line-breaks"),
+            RemoveSpaces => t!("cmd-remove-spaces"),
             RemoveWhitespace => t!("cmd-remove-whitespace"),
             UnescapeUnicode => t!("cmd-unescape-unicode"),
             EscapeUnicode => t!("cmd-escape-unicode"),

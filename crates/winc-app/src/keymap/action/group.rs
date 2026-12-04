@@ -128,6 +128,8 @@ impl Action {
             | RemoveDuplicateLines
             | RemoveDuplicateLinesKeepLast
             | RemoveEmptyLines
+            | RemoveLineBreaks
+            | RemoveSpaces
             | RemoveWhitespace
             | UnescapeUnicode
             | EscapeUnicode
