@@ -263,6 +263,7 @@ const EDITOR: &[Field] = &[
     bool_field!("hotExit", hot_exit),
     bool_field!("confirmClose", confirm_close),
     bool_field!("quitOnLastWindowClose", quit_on_last_window_close),
+    bool_field!("closeWhenEmpty", close_when_empty),
     bool_field!("restoreFolder", restore_folder),
     bool_field!("newFileOnStartup", new_file_on_startup),
     string_field!("defaultLanguage", default_language),
@@ -521,14 +522,26 @@ const TREE: &[Field] = &[
 const MARKDOWN: &[Field] = &[
     Field {
         key: "splitPreviewPosition",
-        read: |config, value, name, problems| match value.as_str() {
-            Some("right") => config.split_preview_left = Some(false),
-            Some("left") => config.split_preview_left = Some(true),
-            _ => problems.push(t!("config-split-preview-position-invalid", name = name)),
+        read: |config, value, name, problems| {
+            config.split_preview_position = match value.as_str() {
+                Some("right") => Some(SplitPosition::Right),
+                Some("left") => Some(SplitPosition::Left),
+                Some("bottom") => Some(SplitPosition::Bottom),
+                Some("top") => Some(SplitPosition::Top),
+                _ => {
+                    problems.push(t!("config-split-preview-position-invalid", name = name));
+                    None
+                }
+            };
         },
         write: |config| {
-            let left = config.split_preview_left?;
-            Some(Json::String(if left { "left" } else { "right" }.into()))
+            let value = match config.split_preview_position? {
+                SplitPosition::Right => "right",
+                SplitPosition::Left => "left",
+                SplitPosition::Bottom => "bottom",
+                SplitPosition::Top => "top",
+            };
+            Some(Json::String(value.into()))
         },
     },
     bool_field!("remoteImages", markdown_remote_images),
@@ -804,6 +817,7 @@ const TERMINAL: &[Field] = &[
     string_field!("shell", terminal_shell),
     bool_field!("shellIntegration", terminal_shell_integration),
     bool_field!("confirmClose", terminal_confirm_close),
+    bool_field!("restoreOutput", terminal_restore_output),
     bool_field!("prompt", terminal_prompt),
     bool_field!("copyOnSelect", terminal_copy_on_select),
     Field {
@@ -1117,7 +1131,7 @@ const KEYBOARD: &[Field] = &[
         key: "keymap",
         read: |config, value, name, problems| {
             config.keymap = match value.as_str() {
-                Some(key @ ("idea" | "vscode")) => Some(key.to_owned()),
+                Some(key @ ("idea" | "vscode" | "eclipse")) => Some(key.to_owned()),
                 _ => {
                     problems.push(t!("config-keymap-invalid", name = name));
                     None

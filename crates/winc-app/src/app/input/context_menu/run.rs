@@ -58,6 +58,11 @@ impl App {
                 }
             }
             MenuTarget::LogCommit(oid) => self.run_log_commit_command(command, &oid, true),
+            MenuTarget::LogCommits(oids) => {
+                if command == MenuCommand::LogSquashCommits {
+                    self.start_squash_commits(oids);
+                }
+            }
             MenuTarget::HistoryCommit(oid) => self.run_log_commit_command(command, &oid, false),
             MenuTarget::LogFile(i, path) => self.run_log_file_command(command, i, path),
             MenuTarget::SearchResult(path, m) => self.run_search_result_command(command, path, m),
@@ -188,7 +193,7 @@ impl App {
                         self.move_terminal_to_other_dock();
                     }
                     MenuCommand::MoveTerminalToEditor => self.move_terminal_to_editor(),
-                    MenuCommand::CloseTerminal => self.close_terminal_tab(index),
+                    MenuCommand::CloseTerminal => self.close_terminal_tab_shown(index),
                     MenuCommand::CloseOtherTerminals => self.close_other_terminal_tabs(id),
                     _ => {}
                 }
@@ -241,6 +246,7 @@ impl App {
                     }
                 }
                 MenuCommand::NewWindow => self.new_window(None),
+                MenuCommand::MoreRecent => self.open_recent_folders(),
                 MenuCommand::OpenFolder => self.choose_folder_to_open(),
                 MenuCommand::AddFolder => self.ask_add_folder(),
                 MenuCommand::RenameGroup => self.ask_rename_group(),
@@ -438,8 +444,8 @@ impl App {
                 self.request_redraw();
             }
             MenuTarget::SplitPreviewPosition => {
-                if let MenuCommand::SplitPreviewPosition(left) = command {
-                    self.set_split_preview_position(left);
+                if let MenuCommand::SplitPreviewPosition(position) = command {
+                    self.set_split_preview_position(position);
                 }
             }
             MenuTarget::OutlinePosition => {
@@ -895,6 +901,8 @@ impl App {
         }
 
         match command {
+            MenuCommand::CompareWithActive => self.compare_with_active(id),
+            MenuCommand::CompareWithTab(i) => self.compare_with_tab(i, id),
             MenuCommand::FileHistory => {
                 if let Some(path) = path {
                     self.git_file_history(&path);

@@ -405,6 +405,22 @@ git-commit-reformat-failed = { $count ->
     [one] Couldn’t reformat 1 file; committed it as is
    *[other] Couldn’t reformat { $count } files; committed them as is
 }
+git-commit-fixed = { $count ->
+    [one] Fixed 1 file before committing
+   *[other] Fixed { $count } files before committing
+}
+git-commit-fix-failed = { $count ->
+    [one] Couldn’t fix 1 file; committed it as is
+   *[other] Couldn’t fix { $count } files; committed them as is
+}
+git-commit-fixed-reformatted = { $count ->
+    [one] Fixed and reformatted 1 file before committing
+   *[other] Fixed and reformatted { $count } files before committing
+}
+git-commit-fix-reformat-failed = { $count ->
+    [one] Couldn’t fix or reformat 1 file; committed it as is
+   *[other] Couldn’t fix or reformat { $count } files; committed them as is
+}
 git-undo-commit-confirm = Undo the last commit?
 git-undo-commit-confirm-detail = The changes in “{ $subject }” stay staged, and its message returns to the commit box.
 git-undo-commit-confirm-button = Undo Commit
@@ -905,6 +921,12 @@ git-reword-commit = Commit
 git-reword-message = Message
 git-reword-button = Save
 git-reword-pushed-warning = This commit is already pushed; you’ll need to force push after saving
+git-squash-title = Squash Commits
+git-squash-count = { $count } commits
+git-squash-button = Squash
+git-squash-pushed-warning = Some of these commits are already pushed; you’ll need to force push after squashing
+git-squash-not-consecutive = Only consecutive commits on the current branch can be squashed
+git-op-squash = squashing commits
 git-op-reword = editing the commit message
 git-op-drop-commit = dropping commit { $commit }
 git-drop-commit-confirm = Drop “{ $subject }”?

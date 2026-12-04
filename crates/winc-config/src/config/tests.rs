@@ -472,6 +472,7 @@ fn round_trips_through_json() {
         hot_exit: Some(false),
         confirm_close: Some(true),
         quit_on_last_window_close: Some(true),
+        close_when_empty: Some(true),
         restore_folder: Some(false),
         new_file_on_startup: Some(true),
         default_language: Some("markdown".to_string()),
@@ -505,7 +506,7 @@ fn round_trips_through_json() {
         language: Some(LocaleChoice::Fixed(winc_i18n::Locale::EnUs)),
         markdown_remote_images: Some(false),
         markdown_text_width: Some(TextWidth::Wide),
-        split_preview_left: Some(true),
+        split_preview_position: Some(SplitPosition::Top),
         markdown_font: Some("LXGW Neo XiHei".to_string()),
         markdown_size: Some(14.0),
         markdown_line_numbers: Some(false),
@@ -553,6 +554,7 @@ fn round_trips_through_json() {
         terminal_shell: Some("wsl.exe -d Ubuntu".to_owned()),
         terminal_shell_integration: Some(false),
         terminal_confirm_close: Some(false),
+        terminal_restore_output: Some(false),
         terminal_prompt: Some(false),
         terminal_copy_on_select: Some(true),
         terminal_right_click: Some(TerminalRightClick::CopyOrPaste),
@@ -586,7 +588,7 @@ fn round_trips_through_json() {
             ("devbox:2222:/home/me".to_string(), r"Z:\".to_string()),
             ("me@build:/".to_string(), "~/mnt/build".to_string()),
         ]),
-        keymap: Some("vscode".to_owned()),
+        keymap: Some("eclipse".to_owned()),
         shortcuts: [
             ("quickOpen".to_owned(), vec!["cmd+p".to_owned()]),
             ("format".to_owned(), Vec::new()),
@@ -1151,22 +1153,28 @@ fn rulers_keep_valid_columns_in_order() {
 fn split_preview_position_defaults_to_right_and_round_trips() {
     let (unset, problems) = Config::parse("{}");
     assert!(problems.is_empty());
-    assert_eq!(unset.split_preview_left, None);
-    assert!(!unset.split_preview_left.unwrap_or_default());
+    assert_eq!(unset.split_preview_position, None);
+    assert_eq!(
+        unset.split_preview_position.unwrap_or_default(),
+        SplitPosition::Right
+    );
     assert!(!unset.to_json().contains("splitPreviewPosition"));
 
-    for (value, left) in [("right", false), ("left", true)] {
+    for (value, position) in ["right", "left", "bottom", "top"]
+        .iter()
+        .zip(SplitPosition::ALL)
+    {
         let json = format!(r#"{{"markdown":{{"splitPreviewPosition":"{value}"}}}}"#);
         let (config, problems) = Config::parse(&json);
         assert!(problems.is_empty());
-        assert_eq!(config.split_preview_left, Some(left));
+        assert_eq!(config.split_preview_position, Some(position));
         let saved = config.to_json();
         assert!(saved.contains(&format!(r#""splitPreviewPosition": "{value}""#)));
         assert_eq!(Config::parse(&saved), (config, Vec::new()));
     }
 
-    let (invalid, problems) = Config::parse(r#"{"markdown":{"splitPreviewPosition":"bottom"}}"#);
-    assert_eq!(invalid.split_preview_left, None);
+    let (invalid, problems) = Config::parse(r#"{"markdown":{"splitPreviewPosition":"below"}}"#);
+    assert_eq!(invalid.split_preview_position, None);
     assert_eq!(problems.len(), 1);
     assert!(problems[0].contains("markdown.splitPreviewPosition"));
 }

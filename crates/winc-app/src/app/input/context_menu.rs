@@ -239,6 +239,8 @@ pub enum MenuCommand {
     RemoveRecentFolder(usize),
     /// 询问是否清空最近列表。
     ClearRecent,
+    /// 项目名菜单：最近列表未列全时的「更多…」，在「打开最近的项目」面板中查找其余各项。
+    MoreRecent,
     /// 项目名菜单（按住 `⌥`）：在新窗口中打开最近列表中的目录。
     OpenRecentInNewWindow(usize),
     /// 项目菜单：新建窗口。
@@ -301,6 +303,11 @@ pub enum MenuCommand {
     CompareWithSaved,
     /// 将文件与指定 Git 分支或标签中的版本比较。
     CompareWithBranch,
+    /// 标签菜单中的一项：把这个标签与当前标签比较。
+    CompareWithActive,
+    /// 标签菜单「与其他标签比较」中的一项：把这个标签与第 `i` 个标签比较，参数为 `documents` 的
+    /// 下标。
+    CompareWithTab(usize),
     /// 设置中「添加语言…」菜单的一项，参数为语言在 `winc_syntax::languages()` 中的序号（从 0 起）。
     Language(usize),
     /// 设置中「排除的语言」菜单的一项：切换某种语言保存时是否跳过格式化和修复，
@@ -369,8 +376,8 @@ pub enum MenuCommand {
     BackgroundFit(usize),
     /// [`TextWidth::ALL`](winc_config::TextWidth::ALL) 中的序号（从 0 起）。
     TextWidth(usize),
-    /// 分栏时预览是否位于左侧。
-    SplitPreviewPosition(bool),
+    /// 分栏时预览所在的位置。
+    SplitPreviewPosition(winc_config::SplitPosition),
     /// 设置中「大纲位置」菜单的一项：`true` 为编辑区右侧，`false` 为侧栏。
     OutlinePosition(bool),
     /// 设置中终端「位置」菜单的一项：`true` 为右侧，`false` 为底部。
@@ -522,6 +529,8 @@ pub enum MenuCommand {
     LogFixup,
     /// 日志里的提交：把要提交的更改压缩到它（`squash!`），两段说明都留下。
     LogSquashInto,
+    /// 日志里选中的一段提交：压缩成一个提交，说明在对话框里编辑。
+    LogSquashCommits,
     /// 日志里的提交：删除它，之后的提交重新应用（先确认）。
     LogDropCommit,
     /// 日志里 `HEAD` 指向的提交：撤销提交，更改留在暂存区（先确认）。
@@ -605,6 +614,8 @@ pub enum MenuCommand {
     CommitCheckTodo,
     /// 提交按钮的菜单：提交前格式化要提交的文件（开着时打勾）。
     CommitReformat,
+    /// 提交按钮的菜单：提交前修复要提交的文件中的问题（开着时打勾）。
+    CommitFix,
     /// 提交按钮的菜单：最近的第几条提交信息。
     CommitMessage(usize),
     /// 提交按钮的菜单：添加第几个共同作者。
@@ -778,6 +789,7 @@ impl MenuCommand {
             | MenuCommand::OpenRecent(_)
             | MenuCommand::ImportKeymap(_)
             | MenuCommand::ShowTab(_)
+            | MenuCommand::CompareWithTab(_)
             | MenuCommand::LatexProblem(_)
             | MenuCommand::RunSelect(_)
             | MenuCommand::NewTerminalShell(_)
@@ -792,8 +804,8 @@ impl MenuCommand {
             MenuCommand::ProxyMode(ProxyMode::System) => t!("settings-proxy-system"),
             MenuCommand::ProxyMode(ProxyMode::Environment) => t!("settings-proxy-environment"),
             MenuCommand::ProxyMode(ProxyMode::Custom) => t!("settings-proxy-custom"),
-            MenuCommand::SplitPreviewPosition(left) => {
-                crate::layout::split_preview_position_label(left)
+            MenuCommand::SplitPreviewPosition(position) => {
+                crate::layout::split_preview_position_label(position)
             }
             MenuCommand::OutlinePosition(right) => crate::layout::outline_position_label(right),
             MenuCommand::TerminalPosition(false) => t!("settings-terminal-position-bottom"),
@@ -849,6 +861,7 @@ impl MenuCommand {
             MenuCommand::LogReword => t!("menu-log-reword"),
             MenuCommand::LogFixup => t!("menu-log-fixup"),
             MenuCommand::LogSquashInto => t!("menu-log-squash-into"),
+            MenuCommand::LogSquashCommits => t!("menu-log-squash-commits"),
             MenuCommand::LogDropCommit => t!("menu-log-drop-commit"),
             MenuCommand::LogUndoCommit => t!("menu-log-undo-commit"),
             MenuCommand::LogPushUpTo => t!("menu-log-push-up-to"),
@@ -890,6 +903,7 @@ impl MenuCommand {
             MenuCommand::CommitSignOff => t!("menu-commit-sign-off"),
             MenuCommand::CommitCheckTodo => t!("menu-commit-check-todo"),
             MenuCommand::CommitReformat => t!("menu-commit-reformat"),
+            MenuCommand::CommitFix => t!("cmd-fix"),
             MenuCommand::CommitMessage(_) | MenuCommand::CommitCoAuthor(_) => "",
             MenuCommand::CommitNoVerify => t!("menu-commit-no-verify"),
             MenuCommand::TreeRefresh => t!("workspace-tree-tool-refresh"),
@@ -996,6 +1010,7 @@ impl MenuCommand {
                 .get(i)
                 .map_or("", |family| family.name.as_str()),
             MenuCommand::NewWindow => t!("cmd-new-window"),
+            MenuCommand::MoreRecent => t!("workspace-recent-more"),
             MenuCommand::BackgroundChoose => t!("settings-background-choose"),
             MenuCommand::BackgroundNone => t!("settings-background-none"),
             MenuCommand::PastePlain => t!("menu-paste-plain"),
@@ -1044,6 +1059,7 @@ impl MenuCommand {
             }
             MenuCommand::CompareWithSaved => t!("menu-compare-with-saved"),
             MenuCommand::CompareWithBranch => t!("menu-compare-with-branch"),
+            MenuCommand::CompareWithActive => t!("menu-compare-with-active-tab"),
             MenuCommand::FormatSelection => t!("cmd-format-selection"),
             MenuCommand::Fix => t!("cmd-fix"),
             MenuCommand::ToolAuto => t!("format-tool-auto"),
@@ -1105,6 +1121,7 @@ impl MenuCommand {
             MenuCommand::ReadOnlyAll(_) => Action::ToggleReadOnlyAll,
             MenuCommand::CloseAll => Action::CloseAllTabs,
             MenuCommand::NewWindow => Action::NewWindow,
+            MenuCommand::MoreRecent => Action::OpenRecent,
             MenuCommand::OpenFolder => Action::OpenFolder,
             MenuCommand::CloseFolder | MenuCommand::CloseProject => Action::CloseFolder,
             MenuCommand::Cut => Action::Cut,
@@ -1379,6 +1396,8 @@ pub enum MenuTarget {
     LogPath,
     /// 日志里的一个提交（完整的提交号）。
     LogCommit(String),
+    /// 日志里选中的一段提交（完整的提交号，新的在前）。
+    LogCommits(Vec<String>),
     /// 提交视图中提交历史里的一个提交（完整的提交号）。
     HistoryCommit(String),
     /// 日志详情（或比较）里改动的一个文件：文件列表里的下标和文件的路径。
