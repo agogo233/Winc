@@ -25,7 +25,7 @@ jobs:
   # Mach-O servers need Apple's SDK, so only a macOS runner builds them; the Windows job takes
   # the other four from its own `cargo xtask server`.
   macos-servers:
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 30
     env:
       CARGO_INCREMENTAL: 0
