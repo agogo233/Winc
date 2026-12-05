@@ -522,7 +522,7 @@ impl App {
             MenuTarget::Tool(task, id) => {
                 self.settings_choose_tool(tool_setting(task, id), command)
             }
-            MenuTarget::LspServer(id) => self.settings_choose_lsp(id, command),
+            MenuTarget::LspServer(id, slot) => self.settings_choose_lsp(id, slot, command),
             MenuTarget::AddLspLanguage => {
                 if let MenuCommand::Language(i) = command
                     && let Some(&language) = winc_syntax::languages().get(i)
@@ -811,6 +811,7 @@ impl App {
         }
         match command {
             MenuCommand::ToggleBlame => self.toggle_blame(),
+            MenuCommand::MergeBlame(part) => self.toggle_merge_blame(part),
             MenuCommand::GitAction(action) => {
                 self.run_action(action);
             }

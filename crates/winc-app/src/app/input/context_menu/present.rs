@@ -73,6 +73,8 @@ impl App {
     /// 文件树中点中的那一行先被选中，点在空白处表示根目录。其他位置没有菜单。设置浮层或
     /// 快速打开面板打开时不处理，点在卡片、补全列表等遮挡下方的部件上时也不处理。
     pub(in crate::app) fn context_click(&mut self, x: f32, y: f32) {
+        // 审阅三栏：右键在哪一栏，菜单里就只给那一栏的「逐行追溯」；其他位置一律清掉。
+        self.git.merge.menu_part = self.merge_review_part_at(x, y);
         if self.settings.open
             && let Some(SettingsPart::KeyRow(action)) = self.settings_part_at(x, y)
         {
@@ -204,6 +206,12 @@ impl App {
         } else if self.combined_active() && self.layout.editor.contains(x, y) {
             // 「未提交的更改」中段头、工具栏上没有菜单；差异上的菜单由那一段弹出。
             return;
+        } else if self.in_merge_pane(x, y) {
+            // 三栏合并的两侧不在 `layout.editor` 里（那里只是结果一栏），右键同样弹编辑区的菜单。
+            let Some(id) = self.editor.active().map(|d| d.id) else {
+                return;
+            };
+            MenuTarget::Editor(id)
         } else if let Some(id) = self.editor_context_target(x, y) {
             MenuTarget::Editor(id)
         } else {
@@ -515,7 +523,7 @@ impl App {
                 .map(|i| MenuEntry::Item(MenuCommand::RightClick(i), true))
                 .collect(),
             &MenuTarget::Font(setting) => font_menu(setting, self.font_value(setting).as_deref()),
-            &MenuTarget::LspServer(id) => self.lsp_server_menu(id),
+            &MenuTarget::LspServer(id, slot) => self.lsp_server_menu(id, slot),
             MenuTarget::AddLspLanguage => self.lsp_language_menu(),
             &MenuTarget::Tool(task, id) => {
                 let row = self.settings.tool_row(tool_setting(task, id));
@@ -655,6 +663,18 @@ impl App {
                     menu.push(MenuEntry::Separator);
                     menu.extend(lsp);
                     menu.extend(self.lsp_editor_commands(*id));
+                }
+                // 三栏审阅：右键在哪一栏就只给那一栏的「逐行追溯」，与并排差异同一个入口。
+                if let Some(part) = self
+                    .git
+                    .merge
+                    .menu_part
+                    .filter(|_| self.review_panes(*id).is_some())
+                {
+                    menu.extend([
+                        MenuEntry::Separator,
+                        MenuEntry::Item(MenuCommand::MergeBlame(part), true),
+                    ]);
                 }
                 // Git 模块开着、文件在仓库里：最后是所选代码的历史和「逐行追溯」开关。
                 if in_repo {
@@ -1164,7 +1184,9 @@ impl App {
             MenuTarget::CommitFile(_) | MenuTarget::Repository(_) => Context::Changes,
             _ => Context::Other,
         };
-        // 状态栏的菜单行为类似弹出式按钮：当前选中的项显示在被点击的位置上。
+        // 状态栏的菜单行为类似弹出式按钮：系统菜单把当前选中的项显示在被点击的位置上（可以超出
+        // 窗口）；窗口内的菜单附在状态栏上方（见 `App::open_status_menu`）。
+        #[cfg(target_os = "macos")]
         let at_checked = matches!(target, MenuTarget::Indent(_) | MenuTarget::LineEnding(_));
         // 拆分按钮的菜单：`at` 是菜单的右上角，菜单往左展开。
         let right_aligned = matches!(
@@ -1201,7 +1223,7 @@ impl App {
                 | MenuTarget::OptionAsMeta
                 | MenuTarget::RightClick
                 | MenuTarget::Font(_)
-                | MenuTarget::LspServer(_)
+                | MenuTarget::LspServer(..)
                 | MenuTarget::Tool(..)
         );
         // 设置中语言、字体等选项的菜单不窄于弹出它的控件。
@@ -1278,7 +1300,7 @@ impl App {
         if !cfg!(target_os = "macos") || self.window.handle.is_none() {
             let rows = self.popup_rows(&entries, context, &mut 0);
             if let Some(menu) = &mut self.overlays.context_menu {
-                let mut popup = PopupMenu::new(rows, at, (at_checked, right_aligned));
+                let mut popup = PopupMenu::new(rows, at, right_aligned);
                 popup.min_width = min_width;
                 menu.popup = Some(popup);
             }
