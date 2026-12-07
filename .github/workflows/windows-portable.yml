@@ -54,11 +54,6 @@ jobs:
           cargo build --release --locked --target "$TARGET" -p winc -p winc-pty
           cargo xtask icons "target/$TARGET/release/bundle/icons"
 
-      # The two Linux servers are static and need no C code, so they build on this runner; the two
-      # Windows servers need its SDK.
-      - name: Compile remote server
-        run: cargo xtask server
-
       # The file watcher runs inside WSL distributions. It is static and has no C code, so the
       # linker bundled with Rust is enough to build it on Windows.
       - name: Compile WSL file watcher
@@ -91,7 +86,8 @@ jobs:
           }
 
       # The portable bundle must carry the whole program: the editor and terminal binaries, the
-      # console host, the WSL watcher, the four remote servers, the launchers, and the license files.
+      # console host, the WSL watcher, the launchers, and the license files. Remote servers are
+      # not bundled; the app downloads the one a host needs from the update channel.
       - name: Verify no files are missing from the portable package
         shell: pwsh
         run: |
@@ -99,7 +95,7 @@ jobs:
           $flat = Join-Path $env:RUNNER_TEMP 'winc-portable-flat'
           $required = @(
             'winc.exe', 'winc-pty.exe', 'conpty.dll', 'OpenConsole.exe',
-            'winc-watch', 'winc-server-Linux-x86_64', 'winc-server-Linux-aarch64',
+            'winc-watch',
             'bin/winc', 'bin/winc.cmd', 'data/README.txt',
             'LICENSE', 'NOTICE', 'winc.ico'
           )
