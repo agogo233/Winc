@@ -54,7 +54,7 @@ pub(in crate::view) fn draw_sidebar(app: &mut App, frame: &mut Frame<'_>) {
 
     draw_project_header(app, frame);
     draw_tree(app, frame);
-    if !app.outline_on_right() {
+    if !app.outline_docked() {
         outline::draw_outline(app, frame);
     }
 }
@@ -517,6 +517,9 @@ fn draw_tree(app: &mut App, frame: &mut Frame<'_>) {
             _ if entry.expanded => 1.0,
             _ => 0.0,
         };
+        if index.is_some_and(|i| app.pointer.hover == Hover::TreeRow(i)) {
+            app.hits.tree_hovered = Some(row.intersect(row_clip));
+        }
         let parts = (row, row_clip, open);
         let width = draw_tree_entry(app, frame, entry, index, parts, &mut segments);
         widest = widest.max(width);

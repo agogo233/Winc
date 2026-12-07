@@ -40,10 +40,12 @@ impl App {
             Setting::StatusBar => self.config.status_bar != Some(false),
             Setting::FullTabNames => self.config.full_tab_names != Some(false),
             Setting::CloseTabOnDoubleClick => self.close_tab_on_double_click(),
+            Setting::NewFileOnDoubleClick => self.config.new_file_on_double_click == Some(true),
             Setting::RestoreWindow => self.config.restore_window != Some(false),
             Setting::Animations => self.animations_on(),
             Setting::SmoothScrolling => self.smooth_scrolling(),
             Setting::CompactFolders => self.config.compact_folders != Some(false),
+            Setting::TreeDetails => self.tree_details(),
             Setting::AutoReveal => self.auto_reveal(),
             Setting::PreviewOnClick => self.config.preview_on_click == Some(true),
             Setting::RemoteImages => self.config.markdown_remote_images != Some(false),
@@ -163,10 +165,12 @@ impl App {
             Setting::StatusBar => self.config.status_bar = Some(on),
             Setting::FullTabNames => self.config.full_tab_names = Some(on),
             Setting::CloseTabOnDoubleClick => self.config.close_tab_on_double_click = Some(on),
+            Setting::NewFileOnDoubleClick => self.config.new_file_on_double_click = Some(on),
             Setting::RestoreWindow => self.config.restore_window = Some(on),
             Setting::Animations => self.config.ui_animations = Some(on),
             Setting::SmoothScrolling => self.config.smooth_scrolling = Some(on),
             Setting::CompactFolders => self.config.compact_folders = Some(on),
+            Setting::TreeDetails => self.config.tree_show_details = Some(on),
             Setting::AutoReveal => self.config.tree_auto_reveal = Some(on),
             Setting::PreviewOnClick => self.config.preview_on_click = Some(on),
             Setting::RemoteImages => self.config.markdown_remote_images = Some(on),
@@ -252,12 +256,13 @@ impl App {
         ) {
             self.relayout();
         }
-        // 关掉大纲时焦点在大纲上的，交给文件树（大纲在编辑区右侧时交给编辑区）。
+        // 关掉大纲时焦点在大纲上的，交给文件树（大纲在辅助栏中时交给编辑区）。
         if setting == Setting::Outline && !on && self.focus == Focus::Outline {
-            self.focus = if self.outline_right_configured() {
-                Focus::Editor
-            } else {
+            let docked = self.config.outline_position.unwrap_or_default();
+            self.focus = if docked == winc_config::OutlinePosition::Sidebar {
                 Focus::Tree
+            } else {
+                Focus::Editor
             };
         }
         if setting == Setting::DiffInline {
@@ -286,6 +291,9 @@ impl App {
         if setting == Setting::CompactFolders {
             self.apply_compact_folders();
         }
+        if setting == Setting::TreeDetails {
+            self.apply_tree_details();
+        }
         if setting == Setting::RemoteImages {
             self.preview.markdown.forget_images();
         }
@@ -295,8 +303,11 @@ impl App {
         if setting == Setting::GitTrustAllRepositories {
             self.git_trust_all_changed();
         }
-        if setting == Setting::RemoteModule && !on {
-            self.stop_remote();
+        if setting == Setting::RemoteModule {
+            match on {
+                true => self.prepare_remote_servers(false),
+                false => self.stop_remote(),
+            }
         }
         if setting == Setting::LspModule {
             self.lsp_module_changed();
