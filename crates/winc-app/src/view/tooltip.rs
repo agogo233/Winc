@@ -92,7 +92,9 @@ pub(super) fn draw_tooltip(app: &mut App, frame: &mut Frame<'_>) {
     let place = match app.pointer.hover {
         Hover::RulerChange(_) | Hover::MarkdownInsert(..) => TipPlace::Beside,
         // 列表的一行：提示从开始悬停时鼠标的位置开始。
-        Hover::Log(LogTarget::Row(_) | LogTarget::BranchRow(_) | LogTarget::File(_))
+        Hover::Log(
+            LogTarget::Row(_) | LogTarget::Refs(_) | LogTarget::BranchRow(_) | LogTarget::File(_),
+        )
         | Hover::TreeRow(_)
         | Hover::Result(_)
         | Hover::Commit(CommitTarget::File(_) | CommitTarget::Dir(_) | CommitTarget::Sticky(..)) => {
@@ -329,6 +331,24 @@ fn log_tip(app: &App) -> Option<(Rect, String)> {
                 _ => return None,
             }
         }
+        // 日志列表中截短或合并的引用：提示全部名称。
+        Hover::Log(target @ crate::app::git::log::LogTarget::Refs(i)) => {
+            let hit = app.hits.log.iter().find(|(_, t)| *t == target)?;
+            let commit = app.log_view()?.commits.get(i)?;
+            let names: Vec<String> = (commit.labels().into_iter())
+                .map(|(r, remote)| r.label(remote))
+                .collect();
+            (hit.0, names.join("\n"))
+        }
+        // 分支面板中分支行上的拉取按钮。
+        Hover::Log(target @ crate::app::git::log::LogTarget::PullBranch(i)) => {
+            let hit = app.hits.log.iter().find(|(_, t)| *t == target)?;
+            let branch = app.git.branches.get(app.log_branch_index(i)?)?;
+            (
+                hit.0,
+                t!("git-branch-pull-tip", name = branch.name.as_str()),
+            )
+        }
         // 提交图中线段的目标：点击后跳转到的提交。
         Hover::Log(crate::app::git::log::LogTarget::Line(row, line)) => {
             let target = crate::app::git::log::LogTarget::Line(row, line);
@@ -474,6 +494,18 @@ fn draw_tip(
     frame.with_opacity(opacity, |frame| {
         draw_tip_card(app, frame, button, label, place, None);
     });
+}
+
+/// 立即在 `anchor` 下方（放不下时在上方）绘制悬停提示卡片，不等待悬停延迟。
+pub(super) fn draw_instant_tip(app: &App, frame: &mut Frame<'_>, anchor: Rect, label: &str) {
+    draw_tip_card(
+        app,
+        frame,
+        anchor,
+        label,
+        crate::app::animation::TipPlace::Below,
+        None,
+    );
 }
 
 /// 绘制一张常规悬停提示。
