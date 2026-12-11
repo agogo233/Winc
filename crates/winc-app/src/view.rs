@@ -34,6 +34,8 @@ mod fields;
 mod find_bar;
 mod git;
 mod overlays;
+mod plugin_buttons;
+mod plugin_input;
 mod popover;
 mod popup_menu;
 pub(crate) mod preview;
@@ -65,11 +67,16 @@ const STALE_ALPHA: f32 = 0.45;
 /// 侧栏收起时其矩形位于窗口之外。
 pub(crate) fn base(app: &App) -> [(Rect, Color); 3] {
     let (l, p) = (&app.layout, &*app.palette);
+    let content = app.panes.card.unwrap_or_else(|| {
+        let editor = l.editor;
+        let h = l.plugin_toolbar.h;
+        Rect::new(editor.x, editor.y - h, editor.w, editor.h + h)
+    });
     [
         (l.sidebar, p.sidebar_bg),
         (l.top_bar, p.editor_bg),
         // 拆分后编辑区只是前台窗格的那一块：底色铺满整个卡片。
-        (app.panes.card.unwrap_or(l.editor), p.editor_bg),
+        (content, p.editor_bg),
     ]
 }
 
@@ -93,6 +100,7 @@ fn draw_editor(app: &mut App, frame: &mut Frame<'_>) {
 fn draw_pane(app: &mut App, frame: &mut Frame<'_>, front: bool) {
     draw_top_bar(app, frame);
     if front {
+        plugin_buttons::draw_toolbar(app, frame);
         app.sync_merge_panes();
     }
     draw_editor(app, frame);
@@ -145,7 +153,12 @@ fn draw_tab_drop(app: &App, frame: &mut Frame<'_>) {
 /// 快速打开卡片、提示条等浮层；设置浮层打开时覆盖整个窗口并直接返回，其余情况最后绘制悬停提示。
 pub fn draw(app: &mut App, frame: &mut Frame<'_>) {
     // 设置浮层出现、消失的动画期间，下方的窗口和卡片内容不变，用动画开始时保存的快照绘制。
-    if settings::draw_cached(app, frame) || settings::draw_scrolling(app, frame) {
+    if settings::draw_cached(app, frame) {
+        return;
+    }
+    // 滚动期间只重绘卡片，卡片之上的输入对话框与窗口内菜单仍需每帧绘制。
+    if settings::draw_scrolling(app, frame) {
+        draw_over_settings(app, frame);
         return;
     }
     // 上一帧没有绘制或内容已改变的语言提示卡片回到顶部，其中的选区清除。
@@ -268,6 +281,11 @@ pub fn draw(app: &mut App, frame: &mut Frame<'_>) {
     // 关闭后淡出期间仍继续绘制（`SettingsState::motion`）。
     if app.settings.open {
         settings::draw(app, frame);
+        draw_over_settings(app, frame);
+        return;
+    }
+    if app.overlays.plugin_input.is_some() {
+        plugin_input::draw(app, frame);
         draw_modal(app, frame);
         return;
     }
@@ -318,6 +336,14 @@ fn draw_notices(app: &mut App, frame: &mut Frame<'_>) {
         hit.button = hit.button.map(|r| r.intersect(area));
         hit.close = hit.close.map(|r| r.intersect(area));
     }
+}
+
+/// 绘制设置浮层之上的输入对话框、窗口内菜单和提示框。
+fn draw_over_settings(app: &mut App, frame: &mut Frame<'_>) {
+    if app.overlays.plugin_input.is_some() {
+        plugin_input::draw(app, frame);
+    }
+    draw_modal(app, frame);
 }
 
 /// 绘制已打开的窗口内菜单和提示框；提示框覆盖在菜单之上。
@@ -510,6 +536,27 @@ fn label(
 ) -> f32 {
     let baseline = ui_baseline(app, row, size);
     frame.text(Font::ui(size), (x, baseline), text, color, clip)
+}
+
+/// 在 `row` 内垂直居中绘制一段字号为 `size` 的编辑区字体（等宽）文本，返回文本末尾的 x 坐标。
+///
+/// 用于界面里的代码和标识符：提交号、语言服务器的补全候选。
+fn mono_label(
+    frame: &mut Frame<'_>,
+    app: &App,
+    size: f32,
+    (x, row): (f32, Rect),
+    text: &str,
+    color: Color,
+    clip: Rect,
+) -> f32 {
+    let scale = size / app.fonts.code;
+    let (ascent, descent) = (
+        app.metrics.mono.ascent * scale,
+        app.metrics.mono.descent * scale,
+    );
+    let baseline = baseline_in(row, ascent, descent);
+    frame.text(Font::mono(size), (x, baseline), text, color, clip)
 }
 
 /// 与 [`label`] 相同，但把 `marked` 中的字符（字符下标，升序）用强调色绘制。
@@ -1180,13 +1227,25 @@ fn fit<'a>(
     max: f32,
     middle: bool,
 ) -> Cow<'a, str> {
-    if text.is_empty() || frame.measure(Font::ui(size), text) <= max {
+    fit_with(frame, text, size, Font::ui, max, middle)
+}
+
+/// 与 [`fit`] 相同，文本的字体为 `font(size)`：界面里的等宽文本用 `Font::mono`。
+fn fit_with<'a>(
+    frame: &mut Frame<'_>,
+    text: &'a str,
+    size: f32,
+    font: fn(f32) -> Font,
+    max: f32,
+    middle: bool,
+) -> Cow<'a, str> {
+    if text.is_empty() || frame.measure(font(size), text) <= max {
         return Cow::Borrowed(text);
     }
     // 每个字素在 `text` 里的字节偏移和宽度。
     let chars: Vec<(usize, f32)> = text
         .grapheme_indices(true)
-        .map(|(i, g)| (i, frame.measure(Font::ui(size), g)))
+        .map(|(i, g)| (i, frame.measure(font(size), g)))
         .collect();
     let n = chars.len();
     // 保留 `keep` 个字素时，开头留 `keep - keep / 2` 个、结尾留 `keep / 2` 个；`keep` 每增加 1，
@@ -1197,7 +1256,7 @@ fn fit<'a>(
         (false, _) => chars[keep].1,
     };
     let limit = if middle { n - 1 } else { n };
-    let (mut keep, mut width) = (0, frame.measure(Font::ui(size), "…"));
+    let (mut keep, mut width) = (0, frame.measure(font(size), "…"));
     while keep < limit && width + added(keep) <= max {
         width += added(keep);
         keep += 1;
@@ -1214,13 +1273,13 @@ fn fit<'a>(
         format!("{head}…{tail}")
     };
     let mut out = shortened(keep);
-    while keep > 0 && frame.measure(Font::ui(size), &out) > max {
+    while keep > 0 && frame.measure(font(size), &out) > max {
         keep -= 1;
         out = shortened(keep);
     }
     while keep < limit {
         let longer = shortened(keep + 1);
-        if frame.measure(Font::ui(size), &longer) > max {
+        if frame.measure(font(size), &longer) > max {
             break;
         }
         (keep, out) = (keep + 1, longer);
