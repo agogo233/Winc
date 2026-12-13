@@ -19,8 +19,7 @@ mod credentials;
 mod elevated;
 mod field;
 mod frame_log;
-// 桌面的窗口按钮排布只在 Linux 上读取；解析部分在测试中也编译，各平台都能测。
-#[cfg(any(all(unix, not(target_os = "macos")), test))]
+#[cfg(all(unix, not(target_os = "macos")))]
 mod gnome;
 mod icons;
 mod instance;
@@ -402,7 +401,9 @@ pub fn run() {
     app.git.commit.set_sort(sort);
     app.editor.diff_unified = app.config.diff_inline == Some(true);
     (app.editor).set_align_columns(app.config.align_columns != Some(false));
+    (app.editor).set_render_controls(app.render_control_characters());
     app.editor.diff_collapse = app.config.diff_collapse_unchanged != Some(false);
+    app.editor.diff_indent_heuristic = app.config.diff_indent_heuristic != Some(false);
     app.state = state;
     app.vim_restore_history();
     if restored_folder {
