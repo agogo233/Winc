@@ -197,6 +197,7 @@ pub const ACTIONS: &[Action] = {
         GeneratePassword,
         GenerateSecurePassword,
         GenerateHex,
+        GenerateBase64,
         GenerateUsername,
         SortLinesAscending,
         SortLinesDescending,

@@ -14,6 +14,8 @@ fn commands_match_chinese_and_english_names() {
     assert_eq!(titles("格式化")[0], "格式化文档");
     assert_eq!(titles("format doc")[0], "格式化文档");
     assert_eq!(titles("FORMAT")[0], "格式化文档");
+    assert_eq!(titles("base64")[0], "生成 Base64 串（32 字节）");
+    assert_eq!(titles("generate base64")[0], "生成 Base64 串（32 字节）");
     // 查询中的空白被忽略；分散出现的字符序列同样匹配（`zoomin`、`fmtsel`）。
     assert_eq!(titles("zoomin")[0], "放大界面");
     assert_eq!(titles("increase font")[0], "放大字号");

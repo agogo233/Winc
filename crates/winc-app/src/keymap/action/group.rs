@@ -168,6 +168,7 @@ impl Action {
             | GeneratePassword
             | GenerateSecurePassword
             | GenerateHex
+            | GenerateBase64
             | GenerateUsername
             | RemoveDuplicateLines
             | RemoveDuplicateLinesKeepLast

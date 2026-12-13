@@ -377,6 +377,7 @@ impl App {
             GeneratePassword => editing(self, Command::Paste(generate::password())),
             GenerateSecurePassword => editing(self, Command::Paste(generate::secure_password())),
             GenerateHex => editing(self, Command::Paste(generate::hex())),
+            GenerateBase64 => editing(self, Command::Paste(generate::base64())),
             GenerateUsername => editing(self, Command::Paste(generate::username())),
             SortLinesAscending => editing(self, Command::SortLines { descending: false }),
             SortLinesDescending => editing(self, Command::SortLines { descending: true }),

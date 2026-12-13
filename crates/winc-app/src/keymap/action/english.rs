@@ -172,6 +172,7 @@ impl Action {
             GeneratePassword => "Generate Password",
             GenerateSecurePassword => "Generate Secure Password",
             GenerateHex => "Generate Hex",
+            GenerateBase64 => "Generate Base64 (32 Bytes)",
             GenerateUsername => "Generate Username",
             SortLinesAscending => "Sort Lines Ascending",
             SortLinesDescending => "Sort Lines Descending",

@@ -180,6 +180,7 @@ impl Action {
             GeneratePassword => t!("cmd-generate-password"),
             GenerateSecurePassword => t!("cmd-generate-secure-password"),
             GenerateHex => t!("cmd-generate-hex"),
+            GenerateBase64 => t!("cmd-generate-base64"),
             GenerateUsername => t!("cmd-generate-username"),
             SortLinesAscending => t!("cmd-sort-lines-ascending"),
             SortLinesDescending => t!("cmd-sort-lines-descending"),

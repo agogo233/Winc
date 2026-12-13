@@ -31,7 +31,7 @@ notify.workspace = true
 unicode-segmentation.workspace = true
 roxmltree.workspace = true
 tempfile = "3"
-# 随机数：fork 的 4 个生成动作（密码 / 安全密码 / 十六进制 / 用户名）。
+# 随机数：fork 的 5 个生成动作（密码 / 安全密码 / 十六进制 / Base64 / 用户名）。
 rand.workspace = true
 # SHA-256：核对下载的远端服务进程（remote/programs.rs）和 Windows 的更新包。签名库已经带着这个
 # 包，版本与它保持一致。

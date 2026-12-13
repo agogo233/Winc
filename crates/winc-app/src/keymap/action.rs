@@ -236,6 +236,8 @@ pub enum Action {
     GenerateSecurePassword,
     /// 生成 32 个十六进制字符。
     GenerateHex,
+    /// 生成 32 个随机字节的标准 Base64 串，等价于 `openssl rand -base64 32`。
+    GenerateBase64,
     /// 生成用户名：名的首字母、姓，再加三位数字。
     GenerateUsername,
     SortLinesAscending,

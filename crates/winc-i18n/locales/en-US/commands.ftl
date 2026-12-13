@@ -169,6 +169,7 @@ cmd-transform-to-titlecase = Transform to Title Case
 cmd-generate-password = Generate Password
 cmd-generate-secure-password = Generate Secure Password
 cmd-generate-hex = Generate Hex
+cmd-generate-base64 = Generate Base64 (32 Bytes)
 cmd-generate-username = Generate Username
 cmd-sort-lines-ascending = Sort Lines Ascending
 cmd-sort-lines-descending = Sort Lines Descending
