@@ -105,6 +105,9 @@ impl App {
             self.editor.tab_width = width;
             self.ensure_caret_visible();
         }
+        if old.app_icon != self.config.app_icon {
+            self.app_icon_changed();
+        }
         if theme {
             self.apply_theme(self.config.theme.unwrap_or(ThemeChoice::Auto));
         } else if terminal {
@@ -174,6 +177,9 @@ impl App {
             || old.network_proxy != self.config.network_proxy
         {
             winc_editor::proxy::configure(&self.config);
+        }
+        if old.word_separators != self.config.word_separators {
+            winc_core::movement::set_word_separators(self.config.word_separators.as_deref());
         }
         if images {
             self.preview.markdown.forget_images();

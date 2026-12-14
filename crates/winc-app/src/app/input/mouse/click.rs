@@ -35,7 +35,7 @@ impl App {
         let (x, y) = self.pointer.mouse;
         matches!(
             self.target_at(x, y),
-            Target::NoticeButton(_)
+            Target::NoticeButton(..)
                 | Target::NoticeClose(_)
                 | Target::TreeTool(_)
                 | Target::SidebarButton
@@ -71,7 +71,7 @@ impl App {
             target,
             Target::Blocked
                 | Target::Notice(_)
-                | Target::NoticeButton(_)
+                | Target::NoticeButton(..)
                 | Target::NoticeClose(_)
                 | Target::LspFix
                 | Target::LspCopy
@@ -492,7 +492,15 @@ impl App {
             | Target::BlameCard
             | Target::BlameOpen(_)
             | Target::None => {}
-            Target::NoticeButton(id) => self.run_notice_action(id),
+            Target::NoticeButton(id, crate::app::NoticeButton::Primary) => {
+                self.run_notice_action(id)
+            }
+            Target::NoticeButton(id, crate::app::NoticeButton::Secondary) => {
+                self.secondary_notice_action(id)
+            }
+            Target::NoticeButton(id, crate::app::NoticeButton::MoveOptions) => {
+                self.fix_config_notice(id)
+            }
             Target::NoticeClose(id) => self.close_notice(id),
             Target::Change(target) => self.press_change(target),
             Target::Merge(target) => self.press_merge(target),
@@ -568,6 +576,7 @@ impl App {
                 }
             }
             Target::PdfThumb(to) => self.scroll_pdf_to(to),
+            Target::GifToggle => self.toggle_gif(),
             Target::PdfTool(tool) => self.press_pdf_tool(tool),
             Target::LatexStatus => self.open_latex_problems(),
             Target::LatexProblem(line) => self.go_to_latex_problem_line(line),

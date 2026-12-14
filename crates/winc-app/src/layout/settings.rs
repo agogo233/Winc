@@ -55,6 +55,8 @@ pub enum Setting {
     LightTheme,
     /// 深色外观时用的主题。
     DarkTheme,
+    /// 应用图标的款式（`appIcon`）。
+    AppIcon,
     /// 界面语言。
     #[default]
     Language,
@@ -131,6 +133,8 @@ pub enum Setting {
     WordWrap,
     /// 长行参考线所在的列（`editor.rulers`）。
     EditorRulers,
+    /// 自定义按词移动与双击选词的分词符集合（`editor.wordSeparators`）。
+    WordSeparators,
     /// 在行尾标出换行符（`editor.renderLineEndings`）。
     RenderLineEndings,
     /// 用标签标出不可见的控制字符（`editor.renderControlCharacters`）。

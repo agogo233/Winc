@@ -28,7 +28,9 @@ pub use corners::{corner_radius, keep_shadow, request_round_corners};
 pub use display_link::DisplayLink;
 #[cfg_attr(test, allow(unused_imports))]
 pub use drag::drag_files;
-pub use file_dialog::{DialogOwner, MainWindow, raise_file_dialog};
+pub use file_dialog::{
+    DialogOwner, begin_file_dialog, raise_file_dialog, restore_after_file_dialog, run_file_dialog,
+};
 pub use jump_list::sync_jump_list;
 pub use pointer::{mouse_location, topmost_at_cursor};
 pub use reveal::reveal_in_file_manager;
@@ -157,6 +159,51 @@ pub fn focus_window(window: &winit::window::Window) {
     };
     // SAFETY: 句柄属于仍然存活的 `window`；系统拒绝时返回 0，没有其他影响。
     unsafe { SetForegroundWindow(handle.hwnd.get() as _) };
+}
+
+/// 将组字窗的起点设在光标左上角，保留候选窗的避让区域。
+///
+/// 部分输入法根据组字起点放置首次出现的候选窗。以光标左下角为起点会使候选窗下移一行。
+#[allow(unsafe_code)] // ImmGetContext、ImmSetCompositionWindow、ImmReleaseContext
+pub(crate) fn set_ime_composition_position(
+    window: &winit::window::Window,
+    position: winit::dpi::LogicalPosition<f64>,
+) {
+    use windows_sys::Win32::Foundation::{POINT, RECT};
+    use windows_sys::Win32::UI::Input::Ime::{
+        CFS_POINT, COMPOSITIONFORM, ImmGetContext, ImmReleaseContext, ImmSetCompositionWindow,
+    };
+    use winit::dpi::Position;
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+    let Ok(handle) = window.window_handle() else {
+        return;
+    };
+    let RawWindowHandle::Win32(handle) = handle.as_raw() else {
+        return;
+    };
+    let hwnd = handle.hwnd.get() as _;
+    let (x, y) = Position::from(position)
+        .to_physical::<i32>(window.scale_factor())
+        .into();
+    let form = COMPOSITIONFORM {
+        dwStyle: CFS_POINT,
+        ptCurrentPos: POINT { x, y },
+        rcArea: RECT {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        },
+    };
+    // SAFETY: 句柄属于仍然存活的 `window`。`form` 在调用期间有效，非空上下文用同一窗口句柄释放。
+    unsafe {
+        let context = ImmGetContext(hwnd);
+        if !context.is_null() {
+            ImmSetCompositionWindow(context, &form);
+            ImmReleaseContext(hwnd, context);
+        }
+    }
 }
 
 /// 从命令行启动时接上该命令行的控制台，之后的 `println!`、`eprintln!` 输出到该控制台；从图形

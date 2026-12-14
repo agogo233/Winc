@@ -186,6 +186,7 @@ impl SettingsPage {
                         t!("settings-dark-theme"),
                         vec![S::DarkTheme, S::NewTheme(true)],
                     ),
+                    group(t!("settings-app-icon"), vec![S::AppIcon]),
                     group(
                         t!("settings-group-font"),
                         vec![S::UiFont, S::UiSize, S::FontWeight],
@@ -218,6 +219,7 @@ impl SettingsPage {
                         S::WholeLines,
                         S::AlignColumns,
                         S::DragAndDrop,
+                        S::WordSeparators,
                     ],
                 ),
                 group(
@@ -592,9 +594,13 @@ impl Setting {
             | S::QuitOnLastWindowClose => SettingsPage::General,
             S::Proxy => SettingsPage::General,
             S::CheckUpdates => SettingsPage::About,
-            S::Theme | S::LightTheme | S::DarkTheme | S::UiFont | S::UiSize | S::FontWeight => {
-                SettingsPage::Appearance
-            }
+            S::Theme
+            | S::LightTheme
+            | S::DarkTheme
+            | S::AppIcon
+            | S::UiFont
+            | S::UiSize
+            | S::FontWeight => SettingsPage::Appearance,
             S::Zoom | S::StatusBar | S::Animations | S::SmoothScrolling | S::SystemTitleBar => {
                 SettingsPage::Appearance
             }
@@ -615,7 +621,9 @@ impl Setting {
             S::EditorLigatures | S::ItalicComments | S::WheelZoom | S::HttpResponseBeside => {
                 SettingsPage::Editor
             }
-            S::LineNumbers | S::WordWrap | S::EditorRulers => SettingsPage::Editor,
+            S::LineNumbers | S::WordWrap | S::EditorRulers | S::WordSeparators => {
+                SettingsPage::Editor
+            }
             S::AlignColumns => SettingsPage::Editor,
             S::Minimap
             | S::StickyScroll
