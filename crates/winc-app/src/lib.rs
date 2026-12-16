@@ -239,7 +239,10 @@ pub fn run() {
         .and_then(winc_config::terminal_outputs_dir)
     {
         let keep = (state.terminal_outputs())
-            .filter(|_| config.terminal_restore_output != Some(false))
+            .filter(|_| {
+                config.terminal_restore_session != Some(false)
+                    && config.terminal_restore_output != Some(false)
+            })
             .map(str::to_owned)
             .collect();
         app::terminal::output::prune_in_background(dir, keep);
@@ -408,7 +411,9 @@ pub fn run() {
     winc_editor::proxy::configure(&app.config);
     app.store.config_path = config_path;
     app.config_notice(&problems);
-    app.git.commit.set_flat(!state.commit_tree);
+    app.git
+        .commit
+        .set_flat(!app.config.git_commit_tree.unwrap_or(state.commit_tree));
     let sort = crate::app::CommitSort::from_key(&state.commit_sort);
     app.git.commit.set_sort(sort);
     app.editor.diff_unified = app.config.diff_inline == Some(true);
@@ -672,11 +677,12 @@ pub(crate) fn set_locale(locale: winc_i18n::Locale) -> bool {
 
 /// 返回汉字字形所用的语言，按界面语言决定。
 ///
-/// 界面为中文时使用简体中文字形，界面文字与字形一致；界面为英文时界面上没有汉字，文件中的
+/// 界面为中文时字形与界面文字的文字系统一致（简体或繁体）；界面为英文时界面上没有汉字，文件中的
 /// 汉字按系统语言选择字形（繁体中文、日文、韩文的地区各用本地字形），返回 `None`。
 pub(crate) fn cjk_language() -> Option<&'static str> {
     match current_locale() {
         winc_i18n::Locale::ZhCn => Some("zh-cn"),
+        winc_i18n::Locale::ZhHant => Some("zh-hant"),
         winc_i18n::Locale::EnUs => None,
     }
 }

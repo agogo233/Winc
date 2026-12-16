@@ -59,3 +59,113 @@ fn select_all_in_code_block_selects_code_first_then_document() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+fn split_markdown() -> (App, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("split.md");
+    std::fs::write(&path, "# Heading\n".repeat(80)).unwrap();
+    let mut app = app_with(&path, false);
+    app.set_preview_mode(PreviewMode::Split);
+    app.wait_for_markdown();
+    app.paint_now();
+    (app, dir)
+}
+
+#[test]
+fn split_markdown_clips_the_heading_above_the_body() {
+    let (mut app, _dir) = split_markdown();
+    let area = app.preview.markdown.area;
+    let laid = app.preview.markdown.layout.as_ref().unwrap();
+    let (left, pad) = (laid.left, laid.pad);
+    // 将第一个标题的下边缘移至正文上方的留白中。
+    app.scroll_markdown_to(laid.blocks[0].block.height + pad / 2.0);
+    paint_once(&mut app);
+
+    let image = app.frame.renderer.as_ref().unwrap().snapshot().unwrap();
+    let x = (left * SCALE) as usize..((area.right() - pad) * SCALE) as usize;
+    let top = (area.y * SCALE) as usize;
+    let body = ((area.y + pad) * SCALE) as usize;
+    let width = image.width as usize;
+    let background = image.pixels[top * width + x.start];
+    let ink = |y: usize| {
+        image.pixels[y * width..][x.clone()]
+            .iter()
+            .any(|&pixel| pixel != background)
+    };
+    assert!(!(top..body).any(ink));
+    assert!((body..body + (100.0 * SCALE) as usize).any(ink));
+}
+
+#[test]
+fn split_markdown_wheel_up_from_bottom() {
+    use winit::event::TouchPhase;
+
+    let (mut app, _dir) = split_markdown();
+    let source = app.layout.text;
+    app.on_mouse_move(source.x + 40.0, source.y + 80.0);
+    app.on_wheel_event(MouseScrollDelta::LineDelta(0.0, -100.0), TouchPhase::Moved);
+    app.paint_now();
+    let max = app.max_scroll_line();
+    let bottom = app.preview.markdown.scroll();
+    assert_eq!(app.editor.active().unwrap().scroll_line, max);
+
+    let area = app.preview.markdown.area;
+    app.on_mouse_move(area.x + area.w / 2.0, area.y + 80.0);
+    app.on_wheel_event(MouseScrollDelta::LineDelta(0.0, 1.0), TouchPhase::Moved);
+    let target = app.preview.markdown.scroll();
+    assert!(target < bottom);
+    // 按窗口绘制的方式将源代码的滚动位置对齐到像素，预览仍须保留滚轮的位移。
+    app.paint_now();
+    assert_eq!(app.preview.markdown.scroll(), target);
+    assert!(app.editor.active().unwrap().scroll_line < max);
+
+    app.on_wheel_event(MouseScrollDelta::LineDelta(0.0, -1.0), TouchPhase::Moved);
+    app.paint_now();
+    assert_eq!(bottom, app.preview.markdown.max_scroll());
+    assert_eq!(app.preview.markdown.scroll(), bottom);
+    assert_eq!(app.editor.active().unwrap().scroll_line, max);
+}
+
+#[test]
+fn markdown_loads_base64_and_svg_data_images_without_remote_images() {
+    use std::time::{Duration, Instant};
+
+    use crate::app::preview::markdown::{ImageSlot, image_path};
+
+    // 1x1 PNG 与 4x4 SVG（后者使用 HTML <img> 且逗号后带空白）。
+    let png_url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    let svg_url = "data:image/svg+xml;base64, PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0IiBoZWlnaHQ9IjQiLz4=";
+    let md = format!("![png]({png_url})\n\n<img src=\"{svg_url}\" alt=\"svg\">\n");
+
+    let (mut app, dir) = live_doc("markdown-base64-images", &md);
+    app.config.markdown_remote_images = Some(false);
+    app.paint_now();
+
+    // 未保存文档（doc = None）且禁用远程图片时也能解析 data:image/... 路径键。
+    let png_key = image_path(None, png_url, false).expect("png data key");
+    let svg_key = image_path(None, svg_url, false).expect("svg data key");
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        app.poll_markdown();
+        let ready = |key: &PathBuf| {
+            matches!(
+                app.preview.markdown.images.get(key),
+                Some(ImageSlot::Ready { .. })
+            )
+        };
+        if ready(&png_key) && ready(&svg_key) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    let size_of = |key: &PathBuf| match app.preview.markdown.images.get(key) {
+        Some(ImageSlot::Ready { width, height, .. }) => Some((*width, *height)),
+        _ => None,
+    };
+    assert_eq!(size_of(&png_key), Some((1, 1)));
+    assert_eq!(size_of(&svg_key), Some((4, 4)));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

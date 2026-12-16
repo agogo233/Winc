@@ -295,10 +295,8 @@ fn draw_header(app: &App, frame: &mut Frame<'_>, layout: &SettingsLayout) {
         icons::close(frame, center(close), 7.0, p.text_muted, close);
     }
     if app.is_settings_window() && app.settings.scroll > 0.5 {
-        frame.rect(
-            Rect::new(header.x, header.bottom() - 1.0, header.w, 1.0),
-            p.separator,
-        );
+        let (x, y) = (header.x, header.bottom() - 1.0);
+        frame.rect(Rect::new(x, y, layout.card.right() - x, 1.0), p.separator);
     }
 }
 
@@ -433,6 +431,12 @@ fn draw_row(
             .editor
             .find_language(id)
             .map_or(id, |language| language.name),
+        Setting::GitTrustedRepo(i) => app
+            .settings
+            .listed
+            .git_trusted_repos
+            .get(i)
+            .map_or("", |(name, _)| name.as_str()),
         _ => plugin_value.map_or_else(|| row.setting.label(), |value| value.title.as_str()),
     };
     let indent = if searching && plugin_value.is_some() {
@@ -534,6 +538,16 @@ fn draw_row(
         }
         _ => {
             let end = ui_text(frame, app, x, row.row, &label, p.text, clip);
+            if let Setting::GitTrustedRepo(_) = row.setting
+                && let Some(path) = app.settings.listed.description(row.setting)
+            {
+                let path_x = end + 10.0;
+                let path_room = (row.control.x - 12.0 - path_x).max(0.0);
+                if path_room >= frame.measure(Font::ui(app.fonts.ui_small), "…") {
+                    let shown = ellipsize(frame, &path, app.fonts.ui_small, path_room);
+                    ui_text_small(frame, app, path_x, row.row, &shown, p.text_muted, clip);
+                }
+            }
             if show_reset {
                 draw_reset(app, frame, row.setting, (end, row.row), clip);
             }
@@ -606,13 +620,20 @@ fn draw_row(
         SettingControl::Button
             if matches!(
                 row.setting,
-                Setting::ExportSettings | Setting::ImportSettings
+                Setting::OpenConfig
+                    | Setting::ExportSettings
+                    | Setting::ImportSettings
+                    | Setting::GitTrustedRepo(_)
+                    | Setting::GitClearTrustedRepos
             ) =>
         {
-            let label = if row.setting == Setting::ExportSettings {
-                t!("settings-export-button")
-            } else {
-                t!("settings-import-button")
+            let label = match row.setting {
+                Setting::OpenConfig => t!("settings-open-config-button"),
+                Setting::ExportSettings => t!("settings-export-button"),
+                Setting::ImportSettings => t!("settings-import-button"),
+                Setting::GitTrustedRepo(_) => t!("settings-git-trust-revoke"),
+                Setting::GitClearTrustedRepos => t!("settings-git-trust-clear-button"),
+                _ => "",
             };
             draw_action_button(
                 app,
@@ -1020,7 +1041,16 @@ fn draw_field(app: &mut App, frame: &mut Frame<'_>, row: &SettingRow, clip: Rect
         Setting::TerminalShell | Setting::HostShell => {
             (None, t!("settings-terminal-shell-placeholder"))
         }
-        Setting::HostServerDir => (app.host_value(row.setting), "~/.winc-server"),
+        Setting::RemoteServerDir => (app.host_value(row.setting), "~/.winc-server"),
+        Setting::RemoteEnv(_) => (app.host_value(row.setting), ""),
+        Setting::AddRemoteEnv => (None, t!("settings-host-env-placeholder")),
+        Setting::HostServerDir => (
+            app.host_value(row.setting),
+            app.config
+                .remote_server_dir
+                .as_deref()
+                .unwrap_or("~/.winc-server"),
+        ),
         Setting::HostEnv(_) => (app.host_value(row.setting), ""),
         Setting::AddHostEnv => (None, t!("settings-host-env-placeholder")),
         Setting::Proxy => (None, t!("settings-proxy-placeholder")),

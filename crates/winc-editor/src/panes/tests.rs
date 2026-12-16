@@ -152,3 +152,42 @@ fn a_tab_from_another_pane_splits_off_before_the_focused_one_with_its_view() {
     assert_eq!(editor.adopt_tab(crate::DocumentId(2), first), Some(1));
     assert_eq!(ids(&editor), [1, 2]);
 }
+
+/// 回归 #1727：十六进制文档的文本只有几行，窗格切换时滚动位置不能按文本行数限制。
+#[test]
+fn hex_scroll_survives_switching_between_split_panes() {
+    let dir = crate::test_util::scratch("hex-split-scroll");
+    let path = dir.join("data.bin");
+    std::fs::write(&path, vec![0u8; 16 * 100]).unwrap();
+    let mut editor = editor();
+    editor.active = Some(0);
+    let first = editor.panes.focused;
+    editor.documents[0].hex = Some(Box::new(crate::hex::HexView::open(&path)));
+    editor.documents[0].scroll_line = 50.0;
+    let second = editor.split(Axis::Row).unwrap();
+
+    editor.focus_pane(first);
+    assert_eq!(editor.active().unwrap().scroll_line, 50.0);
+    editor.focus_pane(second);
+    assert_eq!(editor.active().unwrap().scroll_line, 50.0);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// 自动换行开启后，显示行数可能远超文件行数；拆分多个窗格并在窗格间切换时，
+/// 滚动位置应按恢复后的显示行数限制，而不能被截断到文件行数。
+#[test]
+fn wrapped_scroll_survives_switching_between_split_panes() {
+    use winc_core::Lines;
+    let mut editor = Editor::default();
+    let long = "a".repeat(200);
+    editor.open_untitled_with("wrap.sql", &format!("{long}\n{long}\n{long}\n"));
+    let first = editor.panes.focused;
+    let doc = editor.active_mut().unwrap();
+    assert!(doc.ensure_wrap(Some(20), 4));
+    assert!(doc.row_count() > doc.text().line_count() + 20);
+    doc.scroll_line = 20.0;
+
+    editor.split(Axis::Row).unwrap();
+    editor.focus_pane(first);
+    assert_eq!(editor.active().unwrap().scroll_line, 20.0);
+}

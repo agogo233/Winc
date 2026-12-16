@@ -10,6 +10,25 @@ pub(super) const LSP: &[Field] = &[
     bool_field!("autoStart", lsp_auto_start),
     bool_field!("inlayHints", lsp_inlay_hints),
     Field {
+        key: "initializeTimeout",
+        hint: Hint::Number,
+        read: |config, value, name, problems| {
+            let label = t!("config-label-lsp-initialize-timeout");
+            config.lsp_initialize_timeout = read_u64(
+                value,
+                name,
+                Config::LSP_INITIALIZE_TIMEOUT_RANGE,
+                label,
+                problems,
+            );
+        },
+        write: |config| {
+            config
+                .lsp_initialize_timeout
+                .map(|secs| Json::Number(secs as f64))
+        },
+    },
+    Field {
         key: "commands",
         hint: Hint::Object,
         read: |config, value, name, problems| {
@@ -27,14 +46,39 @@ pub(super) const LSP: &[Field] = &[
     },
 ];
 
-pub(super) const PROJECT_LSP: &[Field] = &[Field {
-    key: "servers",
-    hint: Hint::Object,
-    read: |config, value, name, problems| {
-        read_servers(value, name, &mut config.lsp_servers, problems, true)
+pub(super) const PROJECT_LSP: &[Field] = &[
+    Field {
+        key: "servers",
+        hint: Hint::Object,
+        read: |config, value, name, problems| {
+            read_servers(value, name, &mut config.lsp_servers, problems, true)
+        },
+        write: |config| servers_json(&config.lsp_servers),
     },
-    write: |config| servers_json(&config.lsp_servers),
-}];
+    Field {
+        key: "select",
+        hint: Hint::Object,
+        read: |config, value, name, problems| {
+            let Some(entries) = value.as_object() else {
+                problems.push(t!("config-not-object", name = name));
+                return;
+            };
+            for (language, value) in entries {
+                let problems = &mut problems.key(language);
+                let Some(id) = language_id(language, name, true, problems) else {
+                    continue;
+                };
+                let key = format!("{name}.{language}");
+                if let Some(server) = read_string(value, &key, problems)
+                    && !server.trim().is_empty()
+                {
+                    config.lsp_select.insert(id, server.trim().to_owned());
+                }
+            }
+        },
+        write: |config| commands_json(&config.lsp_select),
+    },
+];
 
 /// 按服务器名查询设置节的函数，由 [`set_settings_sections`] 设定。
 static SETTINGS_SECTION: OnceLock<fn(&str) -> Option<&'static str>> = OnceLock::new();

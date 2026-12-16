@@ -243,16 +243,68 @@ impl App {
         );
     }
 
+    /// 在独立设置窗口中把 `request` 交给最近活跃的主编辑窗口，设置窗口保持打开。
+    pub(in crate::app) fn hand_to_editor(&self, request: crate::winc::EditorRequest) {
+        self.link
+            .shared
+            .request(crate::winc::Request::InEditor(request));
+    }
+
+    /// 执行独立设置窗口交来的 `request`，本窗口是接收它的主编辑窗口。
+    pub(crate) fn run_editor_request(&mut self, request: crate::winc::EditorRequest) {
+        use crate::winc::EditorRequest as Request;
+        match request {
+            Request::OpenFile(path) => self.open_path(&path),
+            Request::PluginDoc(folder, kind) => self.open_plugin_doc(&folder, kind),
+            Request::Output(title, text) => self.show_output_tab(&title, &text),
+            Request::PluginLog(plugin, text) => self.show_plugin_log_text(&plugin, &text),
+            Request::ReleaseNotes => self.open_release_notes(crate::release_notes::Scope::All),
+            Request::CommunityReadme(full_name, html_url) => {
+                self.open_community_readme_of(full_name, html_url);
+            }
+            Request::CommunityOverview(full_name, html_url) => {
+                self.open_community_overview_of(full_name, html_url);
+            }
+            Request::Changelog(title, text) => self.show_changelog_tab(&title, text),
+            Request::RunPluginCommand(id) => self.run_plugin_command_by_id(&id),
+        }
+    }
+
     /// 从设置里打开一个可编辑文件：独立设置窗口路由到最近活跃的主编辑窗口，浮层模式关闭设置并在当前窗口打开。
     pub(in crate::app) fn open_from_settings(&mut self, path: PathBuf) {
         if self.is_settings_window() {
-            self.link
-                .shared
-                .request(crate::winc::Request::OpenInEditor(path));
+            self.hand_to_editor(crate::winc::EditorRequest::OpenFile(path));
         } else {
             self.close_settings();
             self.open_path(&path);
         }
+    }
+
+    /// 打开全局配置文件（`config.json`）；文件尚未创建时先写入当前配置。
+    pub(in crate::app) fn open_global_config(&mut self) {
+        let Some(path) = self.store.config_path.clone() else {
+            return;
+        };
+        if !winc_backend::fs::exists(&path) {
+            self.save_config();
+        }
+        self.open_from_settings(path);
+    }
+
+    /// 同步设置页依赖运行态的动态列表（如已信任 Git 仓库），并使设置布局缓存失效。
+    pub(in crate::app) fn sync_settings_listed(&mut self) {
+        self.settings.listed.git_trusted_repos = self
+            .state
+            .trusted_repos()
+            .iter()
+            .map(|(path, _)| {
+                (
+                    winc_editor::display_name(path).into_owned(),
+                    path.display().to_string(),
+                )
+            })
+            .collect();
+        self.settings.cache = None;
     }
 
     /// 打开设置；窗口模式下请求打开或聚焦全局单例的独立「设置」窗口，无头测试下在当前窗口内打开浮层。
@@ -287,6 +339,12 @@ impl App {
 
     /// 在本窗口内打开设置（若已打开则直接定位）并切换到 `target` 指定的分类页、设置项或插件页。
     pub(crate) fn open_settings_local(&mut self, target: crate::winc::SettingsTarget) {
+        if self.is_settings_window()
+            && let Some(path) = self.store.state_path.as_deref()
+        {
+            winc_config::state_writer::flush();
+            self.state = winc_config::State::load_from(path);
+        }
         self.open_settings_now();
         match target {
             crate::winc::SettingsTarget::Default => {}
@@ -301,6 +359,14 @@ impl App {
             }
             crate::winc::SettingsTarget::Plugin(index) => {
                 self.open_plugin_settings_local(index);
+            }
+            crate::winc::SettingsTarget::Shortcut(row) => {
+                self.settings_show_page(SettingsPage::Keys);
+                self.set_recording(false);
+                self.settings.keys_query.set_text("");
+                self.settings.keys_recorded = false;
+                self.settings.scroll = 0.0;
+                self.start_key_edit(row, true);
             }
         }
         self.request_redraw();
@@ -320,6 +386,7 @@ impl App {
         self.finish_name_input();
 
         self.settings.open = true;
+        self.sync_settings_listed();
         self.settings.custom_commit_prompt = !matches!(self.read_commit_prompt(), Ok(None));
         self.settings.motion = if self.is_settings_window() {
             None
@@ -386,6 +453,7 @@ impl App {
         if self.is_settings_window() {
             self.set_recording(false);
             self.ime.field_preedit.clear();
+            self.remember_window();
             self.hide_window();
             return;
         }
@@ -446,7 +514,7 @@ impl App {
         let layout = self.settings_layout();
         if layout.page == SettingsPage::Keys
             && !layout.searching
-            && let Some(part) = self.keys_part_at(layout.body, x, y)
+            && let Some(part) = self.keys_part_at(&layout, x, y)
         {
             return Some(part);
         }
@@ -582,10 +650,12 @@ impl App {
             scroll: self.settings.scroll,
             offset: self.settings.offset,
             standalone: self.is_settings_window(),
-            nav_top: if self.is_settings_window()
-                && cfg!(target_os = "macos")
-                && !self.window.fullscreen
-            {
+            controls: self.layout.controls,
+            nav_top: if !self.is_settings_window() || self.window.fullscreen {
+                0.0
+            } else if self.layout.controls_left.w > 0.0 {
+                crate::theme::SETTINGS_HEADER
+            } else if cfg!(target_os = "macos") {
                 crate::theme::SETTINGS_STANDALONE_HEADER
             } else {
                 0.0
@@ -790,16 +860,16 @@ impl App {
         let query = self.settings.keys_query.text();
         let recorded = self.settings.keys_recorded;
         let keep = |row: &keymap::Row| keymap::row_matches(row, query, Os::CURRENT, recorded);
-        let body = self.settings_layout().body;
+        let settings = self.settings_layout();
         let scroll = self.settings.scroll;
         let source = (keymap::current_rows(), self.plugin_key_rows().page);
-        let layout = KeysLayout::compute(body, source.clone(), keep, rows, scroll);
+        let layout = KeysLayout::compute(&settings, source.clone(), keep, rows, scroll);
         // 收起一行后列表变短，滚动量超出范围时内容贴住底部。
         let max = layout.max_scroll();
         if scroll <= max {
             return layout;
         }
-        KeysLayout::compute(body, source, keep, rows, max)
+        KeysLayout::compute(&settings, source, keep, rows, max)
     }
 
     /// 录制按键时处理一次按键 `stroke`：写入搜索框。

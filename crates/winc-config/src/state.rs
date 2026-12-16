@@ -166,6 +166,9 @@ pub struct State {
     ///
     /// 在提交按钮的菜单中逐个仓库打开；所有窗口共用，下次启动沿用。
     pub sign_off_repos: Vec<PathBuf>,
+    /// 各仓库收藏的 Git 分支：键为仓库根目录，值为 `(是否远程, 分支名)` 列表；所有窗口共用，
+    /// 下次启动沿用。
+    pub favorite_branches: BTreeMap<PathBuf, Vec<(bool, String)>>,
     /// PDF 预览是否隐藏页面缩略图栏；默认显示。所有窗口共用，下次启动沿用。
     pub pdf_thumbnails_hidden: bool,
     /// Markdown 预览左侧的标题列表是否钉住、一直展开；默认只在鼠标停留时展开。所有窗口共用，
@@ -181,6 +184,8 @@ pub struct State {
     pub preview_modes: BTreeMap<String, String>,
     /// 上次关闭的窗口的大小和位置；没有记录时为 `None`。
     pub window: Option<WindowFrame>,
+    /// 上次关闭的独立设置窗口的大小和位置；没有记录时为 `None`。
+    pub settings_window: Option<WindowFrame>,
     /// 上次运行的程序的版本号（如 `0.1.626`）；没有记录时为 `None`。启动时与当前版本比较，
     /// 得知这是否为更新之后的第一次启动。
     pub version: Option<String>,
@@ -646,6 +651,10 @@ impl State {
             .get("window")
             .and_then(Json::as_object)
             .and_then(window_frame);
+        state.settings_window = root
+            .get("settingsWindow")
+            .and_then(Json::as_object)
+            .and_then(window_frame);
         state.setup_pending = root.get("setupPending").and_then(Json::as_bool) == Some(true);
         state.version = root
             .get("version")
@@ -663,6 +672,7 @@ impl State {
                 state.sign_off_repos.push(path);
             }
         }
+        state.favorite_branches = favorite_branches(root.get("favoriteBranches"));
 
         // 旧格式只记单个 `session`，即上次退出时的目录。
         if let Some(old) =
@@ -795,6 +805,24 @@ impl State {
                 Json::Array(self.sign_off_repos.iter().map(path).collect()),
             ));
         }
+        if !self.favorite_branches.is_empty() {
+            let repos: BTreeMap<String, Json> = (self.favorite_branches.iter())
+                .filter(|(_, items)| !items.is_empty())
+                .map(|(repo, items)| {
+                    let entries = items
+                        .iter()
+                        .map(|(remote, name)| {
+                            let prefix = if *remote { "remote:" } else { "local:" };
+                            Json::String(format!("{prefix}{name}"))
+                        })
+                        .collect();
+                    (repo.to_string_lossy().into_owned(), Json::Array(entries))
+                })
+                .collect();
+            if !repos.is_empty() {
+                fields.push(("favoriteBranches", Json::Object(repos)));
+            }
+        }
         if let Some(all) = self.commit_all_repositories {
             fields.push(("commitAllRepositories", Json::Bool(all)));
         }
@@ -866,6 +894,9 @@ impl State {
         }
         if let Some(frame) = &self.window {
             fields.push(("window", window_json(frame)));
+        }
+        if let Some(frame) = &self.settings_window {
+            fields.push(("settingsWindow", window_json(frame)));
         }
 
         let badges = self.badges.iter().map(|(folder, color)| {
@@ -1088,6 +1119,21 @@ impl State {
             .iter()
             .find(|(p, _)| p == root)
             .map(|&(_, fingerprint)| fingerprint)
+    }
+
+    /// 返回所有已信任的 Git 仓库（路径与配置指纹），最近信任的在前。
+    pub fn trusted_repos(&self) -> &[(PathBuf, u64)] {
+        &self.trusted_repos
+    }
+
+    /// 撤销对 Git 仓库 `root` 的信任。
+    pub fn untrust_repo(&mut self, root: &Path) {
+        self.trusted_repos.retain(|(p, _)| p != root);
+    }
+
+    /// 清除全部已信任的 Git 仓库。
+    pub fn clear_trusted_repos(&mut self) {
+        self.trusted_repos.clear();
     }
 
     /// 记下用户信任了指纹为 `fingerprint` 的 Git 仓库 `root` 配置，移到最前面。
@@ -1408,7 +1454,39 @@ fn window_json(frame: &WindowFrame) -> Json {
     Json::object(window)
 }
 
-/// 从 `state.json` 的 `window` 一节读出窗口的大小和位置；缺项或者数值不合理时为 `None`。
+/// 读取 `favoriteBranches`：每个仓库根目录对应一个字符串数组（`"local:<name>"` 或 `"remote:<name>"`）。
+fn favorite_branches(json: Option<&Json>) -> BTreeMap<PathBuf, Vec<(bool, String)>> {
+    let Some(Json::Object(repos)) = json else {
+        return BTreeMap::new();
+    };
+    repos
+        .iter()
+        .filter_map(|(repo, value)| {
+            let items = value.as_array()?;
+            let mut entries = Vec::new();
+            for item in items {
+                let Some(text) = item.as_str() else {
+                    continue;
+                };
+                let parsed = if let Some(name) = text.strip_prefix("remote:") {
+                    Some((true, name))
+                } else {
+                    text.strip_prefix("local:").map(|name| (false, name))
+                };
+                if let Some((remote, name)) = parsed
+                    && !name.is_empty()
+                {
+                    let key = (remote, name.to_owned());
+                    if !entries.contains(&key) {
+                        entries.push(key);
+                    }
+                }
+            }
+            (!repo.is_empty() && !entries.is_empty()).then(|| (PathBuf::from(repo), entries))
+        })
+        .collect()
+}
+
 /// 读取 `previewMode`：对象按种类取各自的方式，字符串用于全部种类。
 fn preview_modes(json: Option<&Json>) -> BTreeMap<String, String> {
     const KINDS: [&str; 5] = ["markdown", "svg", "table", "latex", "mermaid"];

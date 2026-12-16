@@ -9,7 +9,7 @@ mod plugin_runs;
 mod plugin_watch;
 mod quit;
 mod settings;
-pub use settings::LspSettingsAction;
+pub use settings::{EditorRequest, LspSettingsAction};
 mod theme_watch;
 
 use std::cell::{Cell, RefCell};
@@ -101,6 +101,8 @@ pub enum SettingsTarget {
     Setting(crate::layout::Setting),
     /// 打开并切到指定插件详情页。
     Plugin(usize),
+    /// 打开「快捷键」页并直接开始编辑指定命令的快捷键。
+    Shortcut(crate::keymap::RowId),
 }
 
 /// 窗口要本层代做的事：新建窗口、切换到其他窗口等窗口自身无法完成的操作，先记录下来，
@@ -113,14 +115,12 @@ pub enum Request {
     NewWindowFile(PathBuf),
     /// 打开或聚焦全局单例的独立「设置」窗口。
     OpenSettings(SettingsTarget),
+    /// 设置窗口撤销了某个（或全部）Git 仓库的信任，同步通知所有打开的编辑窗口立即生效。
+    GitUntrust(Option<PathBuf>),
     /// 从独立设置窗口把语言服务器操作交给编辑窗口。
     LspFromSettings(WindowKey, Option<WindowKey>, LspSettingsAction),
-    /// 从设置窗口在最近活跃的主编辑窗口中打开文件（没有主编辑窗口时新建一个）。
-    OpenInEditor(PathBuf),
-    /// 从设置窗口在最近活跃的主编辑窗口中打开插件只读文档标签。
-    OpenPluginDoc(PathBuf, crate::layout::PluginDoc),
-    /// 从设置窗口在最近活跃的主编辑窗口中打开只读输出标签（标题、正文）。
-    ShowOutput(String, String),
+    /// 从独立设置窗口把操作交给最近活跃的主编辑窗口（没有主编辑窗口时新建一个）。
+    InEditor(EditorRequest),
     /// 「打开」面板选中了不在本窗口目录中的文件，按 [`Winc::window_for`] 另选窗口打开它。
     OpenOutside(PathBuf),
     /// 新建一个窗口，把窗口 `.0` 交出的文档 `.1` 放进去；不能新建窗口时交还窗口 `.0`。
@@ -133,6 +133,9 @@ pub enum Request {
     Recent(Option<WindowKey>, crate::app::RecentChange),
     /// 通知其他窗口更新语言服务器项目的自动启动例外。
     LspProjectsExcluded(Option<WindowKey>, Vec<PathBuf>),
+    /// 窗口 `.0` 中的安装命令在目录 `.1` 所在的主机上运行结束：其他窗口刷新查找程序所用的
+    /// `PATH`，并重新查找插件页的程序。
+    ProgramsInstalled(Option<WindowKey>, PathBuf),
     /// 文件或目录从 `.0` 移到了 `.1`（在一个窗口剪切、到另一个窗口粘贴）：各窗口里打开的
     /// 文件、最近的文件、文件树跟着更新。
     Moved(PathBuf, PathBuf),
@@ -693,6 +696,14 @@ impl Winc {
                 }
                 false
             }
+            Request::ProgramsInstalled(from, folder) => {
+                for slot in &mut self.windows {
+                    if Some(slot.key) != *from {
+                        slot.app.receive_programs_installed(folder);
+                    }
+                }
+                false
+            }
             Request::Recent(from, change) => {
                 for slot in &mut self.windows {
                     if Some(slot.key) != *from {
@@ -915,36 +926,17 @@ impl Winc {
                     Request::OpenSettings(target) => {
                         self.open_settings_window(event_loop, target);
                     }
+                    Request::GitUntrust(target) => {
+                        for slot in &mut self.windows {
+                            if !slot.app.is_settings_window() {
+                                slot.app.apply_git_untrust(target.as_deref());
+                            }
+                        }
+                    }
                     Request::LspFromSettings(settings, editor, action) => {
                         self.lsp_from_settings(Some(event_loop), settings, editor, action);
                     }
-                    Request::OpenInEditor(file) => {
-                        if let Some(key) = self.editor_window_for_settings(event_loop)
-                            && let Some(app) = self.by_key(key)
-                        {
-                            app.open_path(&file);
-                            app.raise();
-                            self.activate(key);
-                        }
-                    }
-                    Request::OpenPluginDoc(folder, kind) => {
-                        if let Some(key) = self.editor_window_for_settings(event_loop)
-                            && let Some(app) = self.by_key(key)
-                        {
-                            app.open_plugin_doc(&folder, kind);
-                            app.raise();
-                            self.activate(key);
-                        }
-                    }
-                    Request::ShowOutput(title, text) => {
-                        if let Some(key) = self.editor_window_for_settings(event_loop)
-                            && let Some(app) = self.by_key(key)
-                        {
-                            app.show_output_tab(&title, &text);
-                            app.raise();
-                            self.activate(key);
-                        }
-                    }
+                    Request::InEditor(request) => self.in_editor(event_loop, request),
                     Request::OpenOutside(file) => {
                         self.open_targets(event_loop, &[Target::path(file)], (&[], &[]), None);
                     }
@@ -970,6 +962,7 @@ impl Winc {
                     // 已在 `settle` 里处理。
                     Request::Recent(..)
                     | Request::LspProjectsExcluded(..)
+                    | Request::ProgramsInstalled(..)
                     | Request::Moved(..)
                     | Request::DragOver(..)
                     | Request::DropOn(..) => {}
@@ -1319,7 +1312,7 @@ impl Winc {
             .map(State::load_from)
             .unwrap_or_default();
         app.vim_restore_history();
-        app.git.commit.set_flat(!app.state.commit_tree);
+        app.git.commit.set_flat(!app.git_commit_tree_on());
         let sort = crate::app::CommitSort::from_key(&app.state.commit_sort);
         app.git.commit.set_sort(sort);
         app.restore_panel_width();
