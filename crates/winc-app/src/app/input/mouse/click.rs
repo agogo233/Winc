@@ -86,7 +86,10 @@ impl App {
         let picker = matches!(
             target,
             Target::Picker
-                | Target::Scrollbar(Scrollbar::Picker | Scrollbar::SearchResults, _)
+                | Target::Scrollbar(
+                    Scrollbar::Picker | Scrollbar::SearchResults | Scrollbar::SearchPreview,
+                    _,
+                )
                 | Target::SearchDialog(_)
                 | Target::SearchDock(_)
         );
@@ -430,9 +433,7 @@ impl App {
         if self.settings.open {
             if self.is_settings_window() {
                 if let Some(direction) = self.resize_edge_at(x, y) {
-                    if let Some(window) = &self.window.handle {
-                        let _ = window.drag_resize_window(direction);
-                    }
+                    self.start_resize(direction);
                     return;
                 }
                 if let Some(control) = self.window_control_at(x, y) {
@@ -507,7 +508,10 @@ impl App {
             Target::Picker => {
                 self.click_picker(x, y);
             }
-            Target::Scrollbar(bar @ (Scrollbar::Picker | Scrollbar::SearchResults), grab) => {
+            Target::Scrollbar(
+                bar @ (Scrollbar::Picker | Scrollbar::SearchResults | Scrollbar::SearchPreview),
+                grab,
+            ) => {
                 self.grab_scrollbar(bar, grab);
             }
             Target::SearchDialog(part) => self.press_search_dialog(part, x, y),
