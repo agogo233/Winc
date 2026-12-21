@@ -264,6 +264,9 @@ workspace-goto-total = { $count ->
         [one] { $count } line
        *[other] { $count } lines
     }
+workspace-sequence-title = Insert Sequence
+workspace-sequence-placeholder = start:step~format!
+workspace-sequence-format = start[:step][~format][!] · e.g. 1, 0:2, -10:2, a:2~w, ~03
 workspace-stash-title = Stash Changes
 workspace-stash-placeholder = Message (optional)
 workspace-stash-hint = Includes untracked files · { common-key-enter } Stash

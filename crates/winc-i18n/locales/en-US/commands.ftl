@@ -188,6 +188,7 @@ cmd-generate-secure-password = Generate Secure Password
 cmd-generate-hex = Generate Hex
 cmd-generate-base64 = Generate Base64 (32 Bytes)
 cmd-generate-username = Generate Username
+cmd-insert-sequence = Insert Number Sequence
 cmd-sort-lines-ascending = Sort Lines Ascending
 cmd-sort-lines-descending = Sort Lines Descending
 cmd-remove-duplicate-lines = Remove Duplicate Lines

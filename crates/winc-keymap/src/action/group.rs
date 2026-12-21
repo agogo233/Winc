@@ -186,6 +186,7 @@ impl Action {
             | GenerateHex
             | GenerateBase64
             | GenerateUsername
+            | InsertSequence
             | RemoveDuplicateLinesKeepLast
             | RemoveLineBreaks
             | RemoveSpaces

@@ -188,6 +188,7 @@ cmd-generate-secure-password = 生成安全密码
 cmd-generate-hex = 生成十六进制串
 cmd-generate-base64 = 生成 Base64 串（32 字节）
 cmd-generate-username = 生成用户名
+cmd-insert-sequence = 插入数字序列
 cmd-sort-lines-ascending = 按升序排列行
 cmd-sort-lines-descending = 按降序排列行
 cmd-remove-duplicate-lines = 删除重复行

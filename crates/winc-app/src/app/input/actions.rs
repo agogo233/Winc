@@ -401,6 +401,7 @@ impl App {
             GenerateHex => editing(self, Command::Paste(generate::hex())),
             GenerateBase64 => editing(self, Command::Paste(generate::base64())),
             GenerateUsername => editing(self, Command::Paste(generate::username())),
+            InsertSequence => self.open_sequence_prompt(),
             SortLinesAscending => editing(self, Command::SortLines { descending: false }),
             SortLinesDescending => editing(self, Command::SortLines { descending: true }),
             RemoveDuplicateLines => editing(self, Command::RemoveDuplicateLines),

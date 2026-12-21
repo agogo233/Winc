@@ -66,6 +66,7 @@ fn edits_in_diff_matches_the_diff_command_list() {
         GenerateHex,
         GenerateBase64,
         GenerateUsername,
+        InsertSequence,
         SortLinesAscending,
         SortLinesDescending,
         TrimTrailingWhitespace,

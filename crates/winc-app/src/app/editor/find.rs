@@ -717,6 +717,27 @@ impl App {
         self.open_prompt(PromptKind::Stash, TextField::default());
     }
 
+    /// 打开插入序列的输入条：输入格式串（见 [`crate::app::input::sequence`]），回车后每个选区
+    /// 插入序列的一个取值；没有可显示文本的文档时不打开。
+    pub(in crate::app) fn open_sequence_prompt(&mut self) {
+        if self.bars.goto_input.is_some() && matches!(self.bars.prompt_kind, PromptKind::Sequence) {
+            self.close_prompt();
+            self.set_focus(Focus::Editor);
+            return;
+        }
+        if self.editor.active.is_none() || !self.active_shows_text() {
+            return;
+        }
+        self.finish_name_input();
+        // 数字、字母与格式串用到的分隔和修饰字符。
+        let field = TextField::with_filter(|c| {
+            c.is_ascii_digit()
+                || c.is_ascii_alphabetic()
+                || matches!(c, ':' | '~' | '!' | '+' | '-' | '#' | '.')
+        });
+        self.open_prompt(PromptKind::Sequence, field);
+    }
+
     /// 打开输入条，输入本地分支 `old` 的新名称；输入框预填当前名称并已全选。
     pub(in crate::app) fn open_rename_prompt(&mut self, old: String) {
         let mut field = ref_name_field();
@@ -818,9 +839,38 @@ impl App {
             PromptKind::VimSearch { .. } | PromptKind::VimCommand => {
                 self.vim_prompt_submit(&input);
             }
+            PromptKind::Sequence => self.insert_sequence(&input),
         }
         self.relayout();
         self.request_redraw();
+    }
+
+    /// 把格式串 `input` 解析成序列，每个选区插入一个取值（见 [`crate::app::input::sequence`]）；
+    /// 解析不了时不执行。
+    pub(in crate::app) fn insert_sequence(&mut self, input: &str) {
+        let Some(sequence) = crate::app::input::sequence::parse(input) else {
+            return;
+        };
+        let Some(doc) = self.editor.active() else {
+            return;
+        };
+        let text = sequence.generate(doc.selections().0.len()).join("\n");
+        self.run(Command::Paste(text));
+    }
+
+    /// 序列格式串的取值预览：解析 `input`，返回最多 `max` 个值拼成的文本，超出部分以省略号
+    /// 结尾；解析不了时返回 `None`，由输入条显示格式提示。
+    pub(crate) fn sequence_preview(&self, input: &str, max: usize) -> Option<String> {
+        let count = self
+            .editor
+            .active()
+            .map_or(0, |doc| doc.selections().0.len());
+        let sequence = crate::app::input::sequence::parse(input)?;
+        let mut values = sequence.generate(count.min(max)).join(" ");
+        if count > max {
+            values.push('…');
+        }
+        Some(values)
     }
 
     /// 跳转到「转到行」中输入的位置（见 [`goto::parse_position`]）；无法解析时回到预览前的位置，

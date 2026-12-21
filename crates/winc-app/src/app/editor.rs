@@ -91,6 +91,8 @@ pub enum PromptKind {
     VimSearch { forward: bool },
     /// Vim 模式的命令行。
     VimCommand,
+    /// 在每个选区插入序列取值的格式串。
+    Sequence,
 }
 
 impl PromptKind {

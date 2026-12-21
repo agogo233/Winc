@@ -189,6 +189,7 @@ impl Action {
             GenerateHex => "Generate Hex",
             GenerateBase64 => "Generate Base64 (32 Bytes)",
             GenerateUsername => "Generate Username",
+            InsertSequence => "Insert Number Sequence",
             SortLinesAscending => "Sort Lines Ascending",
             SortLinesDescending => "Sort Lines Descending",
             RemoveDuplicateLines => "Remove Duplicate Lines",

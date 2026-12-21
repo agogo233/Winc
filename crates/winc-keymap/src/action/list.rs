@@ -214,6 +214,7 @@ pub const ACTIONS: &[Action] = {
         GenerateHex,
         GenerateBase64,
         GenerateUsername,
+        InsertSequence,
         SortLinesAscending,
         SortLinesDescending,
         RemoveDuplicateLines,

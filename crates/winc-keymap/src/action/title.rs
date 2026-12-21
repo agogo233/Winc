@@ -203,6 +203,7 @@ impl Action {
             GenerateHex => t!("cmd-generate-hex"),
             GenerateBase64 => t!("cmd-generate-base64"),
             GenerateUsername => t!("cmd-generate-username"),
+            InsertSequence => t!("cmd-insert-sequence"),
             SortLinesAscending => t!("cmd-sort-lines-ascending"),
             SortLinesDescending => t!("cmd-sort-lines-descending"),
             RemoveDuplicateLines => t!("cmd-remove-duplicate-lines"),

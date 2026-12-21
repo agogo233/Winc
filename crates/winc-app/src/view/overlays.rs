@@ -73,6 +73,18 @@ pub(super) fn draw_goto(app: &mut App, frame: &mut Frame<'_>) {
             crate::app::PromptKind::VimSearch { .. } | crate::app::PromptKind::VimCommand => {
                 ("", "", String::new())
             }
+            crate::app::PromptKind::Sequence => {
+                let values = app.sequence_preview(field.text(), 4);
+                let hint = match values {
+                    Some(values) => values,
+                    None => t!("workspace-sequence-format").to_owned(),
+                };
+                (
+                    t!("workspace-sequence-title"),
+                    t!("workspace-sequence-placeholder"),
+                    hint,
+                )
+            }
         };
         // 右侧的说明最多占一半宽度，保证输入框留有空间。
         let (size, max) = (app.fonts.ui_small, bar.w / 2.0);

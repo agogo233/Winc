@@ -270,6 +270,8 @@ pub enum Action {
     GenerateBase64,
     /// 生成用户名：名的首字母、姓，再加三位数字。
     GenerateUsername,
+    /// 在每个选区插入序列的一个取值；格式在打开的输入条里给出。
+    InsertSequence,
     SortLinesAscending,
     SortLinesDescending,
     /// 删除重复行，每组相同的行保留第一行。选区覆盖多行时处理这些行，否则处理整个文件。
