@@ -168,14 +168,25 @@ pub enum Command {
         /// 是否按降序排列。
         descending: bool,
     },
-    /// 删除重复行，每组相同的行保留第一行。选区在一行之内时处理整个文件。
-    RemoveDuplicateLines,
     /// 删除空行和只含空白的行。选区在一行之内时处理整个文件。
     RemoveBlankLines,
     /// 合并行（`⌃J`）。
     JoinLines,
     /// 删除整个文件中每行行尾的空白。
     TrimTrailingWhitespace,
+    /// 删除重复的行：内容完全相同的行只保留第一次（`keep_last` 为真时是最后一次）出现的。
+    RemoveDuplicateLines {
+        /// 是否保留最后一次出现的行。
+        keep_last: bool,
+    },
+    /// 删除空行和只含空白的行。
+    RemoveEmptyLines,
+    /// 移除选区（没有选区时是整个文件）中的换行符，多行文字并成一行。
+    RemoveLineBreaks,
+    /// 移除选区（没有选区时是整个文件）中的空格和制表符。
+    RemoveSpaces,
+    /// 移除选区（没有选区时是整个文件）中的空白字符，包括换行符。
+    RemoveWhitespace,
     /// 把 `\uXXXX` 转义换成对应的字符：`whole` 为真时（所有选区都是空的）转换整个文件，否则只
     /// 转换各个选区。
     UnescapeUnicode {
@@ -615,10 +626,16 @@ impl Document {
             }
             &Command::OpenLine { below } => Some(edit::open_line(text, sel, below, &options)),
             &Command::SortLines { descending } => transform::sort_lines(text, sel, descending),
-            Command::RemoveDuplicateLines => transform::remove_duplicate_lines(text, sel),
             Command::RemoveBlankLines => transform::remove_blank_lines(text, sel),
             Command::JoinLines => transform::join_lines(text, sel),
             Command::TrimTrailingWhitespace => transform::trim_trailing_whitespace(text, sel),
+            &Command::RemoveDuplicateLines { keep_last } => {
+                transform::remove_duplicate_lines(text, sel, keep_last)
+            }
+            Command::RemoveEmptyLines => transform::remove_empty_lines(text, sel),
+            Command::RemoveLineBreaks => transform::remove_line_breaks(text, sel),
+            Command::RemoveSpaces => transform::remove_spaces(text, sel),
+            Command::RemoveWhitespace => transform::remove_whitespace(text, sel),
             // 只转换选区时，空的选区不转换（否则会转换整个文件）。
             &Command::UnescapeUnicode { whole } if whole || !sel.is_empty() => {
                 transform::unescape_unicode(text, sel)
@@ -688,6 +705,17 @@ fn insert(
         return edit::replace_selection(text, sel, s, kind);
     }
 
+    // 纯空白的选区不包：选中空白后敲引号或括号，直接替换更符合直觉。
+    if wrapping && text.substring(sel.from(), sel.to()).chars().all(char::is_whitespace) {
+        return edit::replace_selection(text, sel, s, kind);
+    }
+    // 在一个引号上再敲同种引号不包：退化为替换，避免叠成两个引号。
+    if wrapping && matches!(c, '"' | '\'' | '`') && sel.to() == sel.from() + 1
+        && text.char_at(sel.from()) == Some(c)
+    {
+        return edit::replace_selection(text, sel, s, kind);
+    }
+
     let skips = matches!(c, ')' | ']' | '}' | '"' | '\'' | '`')
         || (language.cjk_pairs && CJK_PAIRS.iter().any(|p| p.1 == c));
     if !wrapping && skips && next == Some(c) {
@@ -704,13 +732,15 @@ fn insert(
         '(' => Some(')'),
         '[' => Some(']'),
         '{' => Some('}'),
-        // 单引号不是字符串定界符的语言（如 Rust），单引号多用于生命周期，不补全。
-        '\'' if !wrapping && !language.single_quote_string => None,
-        '`' if !wrapping && !language.backtick_string => None,
+        // 单引号不是字符串定界符的语言（如 Rust），单引号多用于生命周期：无选区打字时不补全；
+        // 有选区时是用户明确要包裹，仍然包住选区。
+        '\'' if !language.single_quote_string && !wrapping => None,
+        '`' if !language.backtick_string && !wrapping => None,
         // 紧跟在单词之后的引号多用作撇号（如 don't），不补全；紧跟在同种引号之后时通常是在
         // 输入连续引号（```、"""），同样不补全。
         '"' | '\'' | '`' => (wrapping || !follows_word_or_quote(prev, c)).then_some(c),
-        _ if language.cjk_pairs && cjk_close.is_some() => cjk_close,
+        // 中文括号和引号在支持中文标点的语言中自动补全；其他语言中有选区时也包住选区。
+        _ if (language.cjk_pairs || wrapping) && cjk_close.is_some() => cjk_close,
         _ if wrapping && language.surround.contains(&c) => Some(c),
         _ => None,
     };

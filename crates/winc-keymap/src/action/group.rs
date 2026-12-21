@@ -178,9 +178,19 @@ impl Action {
             | TransformToTitlecase
             | SortLinesAscending
             | SortLinesDescending
-            | RemoveDuplicateLines
             | RemoveBlankLines
             | TrimTrailingWhitespace
+            | GeneratePassword
+            | GenerateSecurePassword
+            | GenerateHex
+            | GenerateBase64
+            | GenerateUsername
+            | RemoveDuplicateLines
+            | RemoveDuplicateLinesKeepLast
+            | RemoveEmptyLines
+            | RemoveLineBreaks
+            | RemoveSpaces
+            | RemoveWhitespace
             | UnescapeUnicode
             | EscapeUnicode
             | PrettyPrintJson

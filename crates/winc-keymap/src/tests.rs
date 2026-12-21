@@ -2,6 +2,96 @@
 
 use super::*;
 
+/// 差异右侧接手的命令正好是这份清单：「编辑」分组去掉折叠、书签和缩进、换行符设置，
+/// 加上保存和「选中全部匹配」。
+#[test]
+fn edits_in_diff_matches_the_diff_command_list() {
+    use Action::*;
+    let expected = [
+        Save,
+        SaveWithoutFormatting,
+        Undo,
+        Redo,
+        Cut,
+        Copy,
+        Paste,
+        SelectAll,
+        ToggleComment,
+        ToggleBlockComment,
+        DeleteLine,
+        DeleteAllLeft,
+        CursorLineStart,
+        CursorLineEnd,
+        CursorParagraphUp,
+        CursorParagraphDown,
+        SelectParagraphUp,
+        SelectParagraphDown,
+        DeleteAllRight,
+        CutToLineEnd,
+        TransposeLetters,
+        InsertLineBreak,
+        InsertLineBelow,
+        InsertLineAbove,
+        IndentLines,
+        OutdentLines,
+        MoveLinesUp,
+        MoveLinesDown,
+        CopyLinesUp,
+        CopyLinesDown,
+        JoinLines,
+        ExpandSelection,
+        ShrinkSelection,
+        SelectLine,
+        AddCursorAbove,
+        AddCursorBelow,
+        AddNextOccurrence,
+        SkipToNextOccurrence,
+        SelectAllOccurrences,
+        RemoveSecondaryCursors,
+        AddCursorsToLineEnds,
+        CursorUndo,
+        CursorRedo,
+        ColumnSelectUp,
+        ColumnSelectDown,
+        ColumnSelectLeft,
+        ColumnSelectRight,
+        SelectAllMatches,
+        JumpToBracket,
+        TransformToUppercase,
+        TransformToLowercase,
+        TransformToTitlecase,
+        TransformToggleCase,
+        GeneratePassword,
+        GenerateSecurePassword,
+        GenerateHex,
+        GenerateBase64,
+        GenerateUsername,
+        SortLinesAscending,
+        SortLinesDescending,
+        TrimTrailingWhitespace,
+        RemoveDuplicateLines,
+        RemoveDuplicateLinesKeepLast,
+        RemoveEmptyLines,
+        RemoveLineBreaks,
+        RemoveSpaces,
+        RemoveWhitespace,
+        UnescapeUnicode,
+        EscapeUnicode,
+        PrettyPrintJson,
+        MinifyJson,
+        Format,
+        FormatSelection,
+        Fix,
+    ];
+    for &action in ACTIONS {
+        assert_eq!(
+            action.edits_in_diff(),
+            expected.contains(&action),
+            "{action:?}"
+        );
+    }
+}
+
 /// `keyboard.shortcuts` 中插件目标的三种写法：插件命令、命名片段和对话框。写法不对的目标单独报告。
 /// 插件目标的条目不进入键位表，改动其他命令时原样写回，只在设置中改动它时才重写。
 #[test]

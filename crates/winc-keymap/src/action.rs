@@ -260,13 +260,33 @@ pub enum Action {
     /// 切换选中文本或光标所在词的大小写。
     TransformToggleCase,
     TransformToTitlecase,
+    /// 生成 16 位的密码，字符取自字母和数字。
+    GeneratePassword,
+    /// 生成 16 位的安全密码，在字母和数字之外再加符号。
+    GenerateSecurePassword,
+    /// 生成 32 个十六进制字符。
+    GenerateHex,
+    /// 生成 32 个随机字节的标准 Base64 串，等价于 `openssl rand -base64 32`。
+    GenerateBase64,
+    /// 生成用户名：名的首字母、姓，再加三位数字。
+    GenerateUsername,
     SortLinesAscending,
     SortLinesDescending,
-    /// 删除重复行，每组相同的行保留第一行。选区覆盖多行时处理这些行，否则处理整个文件。
-    RemoveDuplicateLines,
     /// 删除空行和只含空白的行，处理的范围同 [`Action::RemoveDuplicateLines`]。
     RemoveBlankLines,
     TrimTrailingWhitespace,
+    /// 删除重复的行，保留第一次出现的。
+    RemoveDuplicateLines,
+    /// 删除重复的行，保留最后一次出现的。
+    RemoveDuplicateLinesKeepLast,
+    /// 删除空行和只含空白的行。
+    RemoveEmptyLines,
+    /// 移除换行符，把文字并成一行。
+    RemoveLineBreaks,
+    /// 移除空格和制表符。
+    RemoveSpaces,
+    /// 移除全部空白字符，包括换行符。
+    RemoveWhitespace,
     /// 把 `\uXXXX` 转义换成字符，或把 ASCII 以外的字符写成转义；没有选区时转换整个文件。
     UnescapeUnicode,
     EscapeUnicode,

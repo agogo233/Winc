@@ -10,6 +10,7 @@ use winc_preview::markdown::paragraph::Kind;
 use winit::keyboard::NamedKey;
 
 use super::*;
+use super::generate;
 use crate::app::plugins::SnippetPlace;
 use winc_keymap::{Action, Context, Group};
 use winc_layout::{PanelButton, SearchButton, SettingsPage, SidebarView};
@@ -395,9 +396,13 @@ impl App {
             TransformToLowercase => editing(self, Command::ChangeCase(Case::Lower)),
             TransformToggleCase => editing(self, Command::ChangeCase(Case::Toggle)),
             TransformToTitlecase => editing(self, Command::ChangeCase(Case::Title)),
+            GeneratePassword => editing(self, Command::Paste(generate::password())),
+            GenerateSecurePassword => editing(self, Command::Paste(generate::secure_password())),
+            GenerateHex => editing(self, Command::Paste(generate::hex())),
+            GenerateBase64 => editing(self, Command::Paste(generate::base64())),
+            GenerateUsername => editing(self, Command::Paste(generate::username())),
             SortLinesAscending => editing(self, Command::SortLines { descending: false }),
             SortLinesDescending => editing(self, Command::SortLines { descending: true }),
-            RemoveDuplicateLines => editing(self, Command::RemoveDuplicateLines),
             RemoveBlankLines => editing(self, Command::RemoveBlankLines),
             TrimTrailingWhitespace => {
                 if let Some(id) = self
@@ -411,6 +416,16 @@ impl App {
                     editing(self, Command::TrimTrailingWhitespace);
                 }
             }
+            RemoveDuplicateLines => {
+                editing(self, Command::RemoveDuplicateLines { keep_last: false })
+            }
+            RemoveDuplicateLinesKeepLast => {
+                editing(self, Command::RemoveDuplicateLines { keep_last: true })
+            }
+            RemoveEmptyLines => editing(self, Command::RemoveEmptyLines),
+            RemoveLineBreaks => editing(self, Command::RemoveLineBreaks),
+            RemoveSpaces => editing(self, Command::RemoveSpaces),
+            RemoveWhitespace => editing(self, Command::RemoveWhitespace),
             UnescapeUnicode | EscapeUnicode => {
                 // 所有选区都是空的才转换整个文件，否则只转换选中的部分。
                 let whole = (self.editor.active())

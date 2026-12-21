@@ -14,10 +14,15 @@ pub(super) fn scope_of(command: &Command, all: &[Selection]) -> Scope {
         | Command::MoveLines { .. }
         | Command::CopyLines { .. }
         | Command::JoinLines => Scope::Lines,
+        // 整理整个文件（或选区范围）的命令只执行一次。
         Command::SortLines { .. }
-        | Command::RemoveDuplicateLines
+        | Command::TrimTrailingWhitespace
+        | Command::RemoveDuplicateLines { .. }
         | Command::RemoveBlankLines
-        | Command::TrimTrailingWhitespace => Scope::Once,
+        | Command::RemoveEmptyLines
+        | Command::RemoveLineBreaks
+        | Command::RemoveSpaces
+        | Command::RemoveWhitespace => Scope::Once,
         // 没有选区时转换整个文件，只执行一次。
         Command::UnescapeUnicode { whole: true } | Command::EscapeUnicode { whole: true } => {
             Scope::Once
