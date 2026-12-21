@@ -88,7 +88,7 @@ impl App {
             Setting::MarkdownSelectionToolbar => {
                 self.config.markdown_selection_toolbar != Some(false)
             }
-            Setting::CheckUpdates => self.config.update_auto_check != Some(false),
+            Setting::CheckUpdates => self.config.update_auto_check == Some(true),
             Setting::AiVerifyCertificate => self.config.ai_verify_certificate != Some(false),
             Setting::SystemTitleBar => self.config.ui_native_title_bar == Some(true),
             Setting::GitModule => self.git_enabled(),

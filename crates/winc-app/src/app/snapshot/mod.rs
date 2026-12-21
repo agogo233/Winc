@@ -30,6 +30,7 @@ mod preview;
 mod remote;
 mod selected;
 mod settings;
+mod status;
 mod table;
 #[cfg(unix)]
 mod terminal;
