@@ -71,7 +71,6 @@ fn edits_in_diff_matches_the_diff_command_list() {
         TrimTrailingWhitespace,
         RemoveDuplicateLines,
         RemoveDuplicateLinesKeepLast,
-        RemoveEmptyLines,
         RemoveLineBreaks,
         RemoveSpaces,
         RemoveWhitespace,

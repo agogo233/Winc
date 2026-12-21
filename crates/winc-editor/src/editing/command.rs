@@ -168,19 +168,16 @@ pub enum Command {
         /// 是否按降序排列。
         descending: bool,
     },
+    /// 删除重复行，每组相同的行保留第一行。选区在一行之内时处理整个文件。
+    RemoveDuplicateLines,
     /// 删除空行和只含空白的行。选区在一行之内时处理整个文件。
     RemoveBlankLines,
     /// 合并行（`⌃J`）。
     JoinLines,
     /// 删除整个文件中每行行尾的空白。
     TrimTrailingWhitespace,
-    /// 删除重复的行：内容完全相同的行只保留第一次（`keep_last` 为真时是最后一次）出现的。
-    RemoveDuplicateLines {
-        /// 是否保留最后一次出现的行。
-        keep_last: bool,
-    },
-    /// 删除空行和只含空白的行。
-    RemoveEmptyLines,
+    /// 删除重复的行，每组相同的行保留最后一次出现的。选区在一行之内时处理整个文件。
+    RemoveDuplicateLinesKeepLast,
     /// 移除选区（没有选区时是整个文件）中的换行符，多行文字并成一行。
     RemoveLineBreaks,
     /// 移除选区（没有选区时是整个文件）中的空格和制表符。
@@ -626,13 +623,13 @@ impl Document {
             }
             &Command::OpenLine { below } => Some(edit::open_line(text, sel, below, &options)),
             &Command::SortLines { descending } => transform::sort_lines(text, sel, descending),
+            Command::RemoveDuplicateLines => transform::remove_duplicate_lines(text, sel),
             Command::RemoveBlankLines => transform::remove_blank_lines(text, sel),
             Command::JoinLines => transform::join_lines(text, sel),
             Command::TrimTrailingWhitespace => transform::trim_trailing_whitespace(text, sel),
-            &Command::RemoveDuplicateLines { keep_last } => {
-                transform::remove_duplicate_lines(text, sel, keep_last)
+            Command::RemoveDuplicateLinesKeepLast => {
+                transform::remove_duplicate_lines_keep_last(text, sel)
             }
-            Command::RemoveEmptyLines => transform::remove_empty_lines(text, sel),
             Command::RemoveLineBreaks => transform::remove_line_breaks(text, sel),
             Command::RemoveSpaces => transform::remove_spaces(text, sel),
             Command::RemoveWhitespace => transform::remove_whitespace(text, sel),

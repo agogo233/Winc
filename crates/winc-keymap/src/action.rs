@@ -272,15 +272,13 @@ pub enum Action {
     GenerateUsername,
     SortLinesAscending,
     SortLinesDescending,
+    /// 删除重复行，每组相同的行保留第一行。选区覆盖多行时处理这些行，否则处理整个文件。
+    RemoveDuplicateLines,
     /// 删除空行和只含空白的行，处理的范围同 [`Action::RemoveDuplicateLines`]。
     RemoveBlankLines,
     TrimTrailingWhitespace,
-    /// 删除重复的行，保留第一次出现的。
-    RemoveDuplicateLines,
     /// 删除重复的行，保留最后一次出现的。
     RemoveDuplicateLinesKeepLast,
-    /// 删除空行和只含空白的行。
-    RemoveEmptyLines,
     /// 移除换行符，把文字并成一行。
     RemoveLineBreaks,
     /// 移除空格和制表符。

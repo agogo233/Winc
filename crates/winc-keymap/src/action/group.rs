@@ -178,6 +178,7 @@ impl Action {
             | TransformToTitlecase
             | SortLinesAscending
             | SortLinesDescending
+            | RemoveDuplicateLines
             | RemoveBlankLines
             | TrimTrailingWhitespace
             | GeneratePassword
@@ -185,9 +186,7 @@ impl Action {
             | GenerateHex
             | GenerateBase64
             | GenerateUsername
-            | RemoveDuplicateLines
             | RemoveDuplicateLinesKeepLast
-            | RemoveEmptyLines
             | RemoveLineBreaks
             | RemoveSpaces
             | RemoveWhitespace

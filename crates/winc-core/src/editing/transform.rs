@@ -14,7 +14,7 @@ mod json;
 mod remove_lines;
 
 pub use json::{JSON_MAX_DEPTH, JsonError, JsonLayout, reformat_json};
-pub use remove_lines::remove_blank_lines;
+pub use remove_lines::{remove_blank_lines, remove_duplicate_lines};
 
 /// 大小写转换的目标形式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -433,47 +433,27 @@ fn remove_lines_transaction(
     Some(Transaction::new(changes, selection, after, EditKind::Other))
 }
 
-/// 返回删除重复行的事务；没有重复的行时返回 `None`。
+/// 返回删除重复行的事务，保留最后一次出现的；没有重复的行时返回 `None`。
 ///
 /// 行的内容（不含换行符）完全一致才算重复，区分大小写，也不忽略行首行尾的空白。选区覆盖多行时
-/// 只整理这些行，否则整理整个文件。`keep_last` 为假时保留重复的行中第一次出现的，为真时保留
-/// 最后一次出现的；保留的行相对顺序不变，各自的换行符保持原样。
-pub fn remove_duplicate_lines(
+/// 只整理这些行，否则整理整个文件。保留重复的行中最后一次出现的；保留的行相对顺序不变，各自
+/// 的换行符保持原样。保留第一次出现的由 [`remove_duplicate_lines`] 负责。
+pub fn remove_duplicate_lines_keep_last(
     text: &impl Lines,
     selection: Selection,
-    keep_last: bool,
 ) -> Option<Transaction> {
     let (first, last) = content_line_range(text, selection);
     let lines: Vec<String> = (first..=last)
         .map(|l| text.line_content(l).slice().to_string())
         .collect();
-    // 从保留的方向扫描，见过的行一律删除；`keep_last` 时倒着扫，再按原顺序删除。
+    // 倒着扫，见过的行一律删除，保留的就是最后一次出现的；再按原顺序删除。
     let mut seen: HashSet<&str> = HashSet::with_capacity(lines.len());
     let mut removed = vec![false; lines.len()];
-    if keep_last {
-        for i in (0..lines.len()).rev() {
-            if !seen.insert(lines[i].as_str()) {
-                removed[i] = true;
-            }
-        }
-    } else {
-        for i in 0..lines.len() {
-            if !seen.insert(lines[i].as_str()) {
-                removed[i] = true;
-            }
+    for i in (0..lines.len()).rev() {
+        if !seen.insert(lines[i].as_str()) {
+            removed[i] = true;
         }
     }
-    remove_lines_transaction(text, selection, first, &removed)
-}
-
-/// 返回删除空行的事务；没有空行时返回 `None`。
-///
-/// 行首行尾全是空白字符的行也算空行。选区覆盖多行时只整理这些行，否则整理整个文件。
-pub fn remove_empty_lines(text: &impl Lines, selection: Selection) -> Option<Transaction> {
-    let (first, last) = content_line_range(text, selection);
-    let removed: Vec<bool> = (first..=last)
-        .map(|l| text.line_content(l).slice().chars().all(char::is_whitespace))
-        .collect();
     remove_lines_transaction(text, selection, first, &removed)
 }
 

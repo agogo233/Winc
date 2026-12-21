@@ -403,6 +403,7 @@ impl App {
             GenerateUsername => editing(self, Command::Paste(generate::username())),
             SortLinesAscending => editing(self, Command::SortLines { descending: false }),
             SortLinesDescending => editing(self, Command::SortLines { descending: true }),
+            RemoveDuplicateLines => editing(self, Command::RemoveDuplicateLines),
             RemoveBlankLines => editing(self, Command::RemoveBlankLines),
             TrimTrailingWhitespace => {
                 if let Some(id) = self
@@ -416,13 +417,9 @@ impl App {
                     editing(self, Command::TrimTrailingWhitespace);
                 }
             }
-            RemoveDuplicateLines => {
-                editing(self, Command::RemoveDuplicateLines { keep_last: false })
-            }
             RemoveDuplicateLinesKeepLast => {
-                editing(self, Command::RemoveDuplicateLines { keep_last: true })
+                editing(self, Command::RemoveDuplicateLinesKeepLast)
             }
-            RemoveEmptyLines => editing(self, Command::RemoveEmptyLines),
             RemoveLineBreaks => editing(self, Command::RemoveLineBreaks),
             RemoveSpaces => editing(self, Command::RemoveSpaces),
             RemoveWhitespace => editing(self, Command::RemoveWhitespace),

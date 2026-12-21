@@ -1063,9 +1063,9 @@ impl Document {
             Command::TrimTrailingWhitespace => true,
             &Command::UnescapeUnicode { whole } | &Command::EscapeUnicode { whole } => whole,
             Command::SortLines { .. }
-            | Command::RemoveDuplicateLines { .. }
-            | Command::RemoveBlankLines
-            | Command::RemoveEmptyLines => {
+            | Command::RemoveDuplicateLines
+            | Command::RemoveDuplicateLinesKeepLast
+            | Command::RemoveBlankLines => {
                 winc_core::transform::sorts_whole_file(&self.text, self.selection)
             }
             Command::RemoveLineBreaks | Command::RemoveSpaces | Command::RemoveWhitespace => {

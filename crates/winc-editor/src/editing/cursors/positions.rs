@@ -16,10 +16,10 @@ pub(super) fn scope_of(command: &Command, all: &[Selection]) -> Scope {
         | Command::JoinLines => Scope::Lines,
         // 整理整个文件（或选区范围）的命令只执行一次。
         Command::SortLines { .. }
-        | Command::TrimTrailingWhitespace
-        | Command::RemoveDuplicateLines { .. }
+        | Command::RemoveDuplicateLines
         | Command::RemoveBlankLines
-        | Command::RemoveEmptyLines
+        | Command::TrimTrailingWhitespace
+        | Command::RemoveDuplicateLinesKeepLast
         | Command::RemoveLineBreaks
         | Command::RemoveSpaces
         | Command::RemoveWhitespace => Scope::Once,
