@@ -154,6 +154,7 @@ impl Action {
             | MoveLinesDown
             | CopyLinesUp
             | CopyLinesDown
+            | DuplicateLineOrSelection
             | JoinLines
             | ExpandSelection
             | ShrinkSelection
@@ -307,6 +308,7 @@ impl Action {
             | GitNewWorktree
             | GitSwitchBranch
             | GitNewBranch
+            | GitMergeBranch
             | GitFetch
             | GitPull
             | GitPullRebase
@@ -355,6 +357,8 @@ impl Action {
             | NextTerminal
             | PreviousTerminal
             | SplitTerminal
+            | SplitTerminalRight
+            | SplitTerminalDown
             | MoveTerminalToGroup
             | MoveTerminalToOtherDock
             | MoveTerminalToEditor
@@ -421,6 +425,7 @@ impl Action {
             | Action::GitNewWorktree
             | Action::GitSwitchBranch
             | Action::GitNewBranch
+            | Action::GitMergeBranch
             | Action::GitFetch
             | Action::GitPull
             | Action::GitPullRebase
@@ -458,6 +463,8 @@ impl Action {
             | Action::NextTerminal
             | Action::PreviousTerminal
             | Action::SplitTerminal
+            | Action::SplitTerminalRight
+            | Action::SplitTerminalDown
             | Action::MoveTerminalToGroup
             | Action::MoveTerminalToOtherDock
             | Action::MoveTerminalToEditor

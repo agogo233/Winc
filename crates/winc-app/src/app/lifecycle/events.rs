@@ -247,14 +247,10 @@ impl ApplicationHandler<UserEvent> for App {
         let renderer = FrameRenderer::unpooled(renderer);
         self.frame.renderer = Some(renderer);
         self.window.handle = Some(window.clone());
-        // 默认的款式就是可执行文件和应用包自带的图标，窗口上不必再设置。
-        if self.app_icon() != winc_config::AppIcon::default() {
-            self.apply_window_icon();
-        }
-        // 快捷方式上还留着以前选的款式时，换回默认的图标。
+        // 同步快捷方式的 `System.AppUserModel.ID`，并清理旧版自定义图标残留。
         #[cfg(windows)]
-        if self.app_icon() == winc_config::AppIcon::default() {
-            self.sync_shortcut_icons();
+        if let Some(dir) = self.store.state_path.as_deref().and_then(Path::parent) {
+            crate::windows::sync_shortcut_icon(dir);
         }
         self.start_setup_intro();
         self.note_window_frame();
@@ -698,6 +694,7 @@ impl App {
     pub(in crate::app) fn handle_event(&mut self, event: UserEvent) {
         match event {
             UserEvent::ThemeImportReady => self.finish_theme_import(),
+            UserEvent::FontSamplesRead => self.request_redraw(),
             UserEvent::Picked(kind, path) => self.on_picked(kind, path),
             UserEvent::ProjectIconSaved(result) => self.project_icon_saved(result),
             UserEvent::BrowserOpened(result, dirty) => self.browser_opened(result, dirty),
@@ -1124,15 +1121,18 @@ impl App {
         let delay = self.tooltip_delay();
         let tooltip_at = self.overlays.tooltip.since.map(|since| since + delay);
 
-        if self.pointer.hover.has_tooltip() && !self.overlays.tooltip.shown {
-            let show = tooltip_at.is_none_or(|at| now >= at);
-
-            if show {
+        if self.pointer.hover.has_tooltip()
+            && !self.overlays.tooltip.shown
+            && self.popup().is_none()
+            && !self.overlays.has_native_menu()
+            && let Some(at) = tooltip_at
+        {
+            if now >= at {
                 self.overlays.tooltip.shown = true;
                 self.request_inline_blame_preview(now);
                 self.request_redraw();
             } else {
-                earliest(&mut wake, tooltip_at);
+                earliest(&mut wake, Some(at));
             }
         }
 
