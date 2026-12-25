@@ -244,7 +244,7 @@ impl App {
                 MenuCommand::ToggleOutline => self.toggle_outline_setting(),
                 _ => {}
             },
-            MenuTarget::TerminalTab(id) => {
+            MenuTarget::TerminalTab(id, pane) => {
                 let Some(index) = self.activate_terminal_menu_target(id) else {
                     return;
                 };
@@ -263,6 +263,7 @@ impl App {
                         self.move_terminal_to_other_dock();
                     }
                     MenuCommand::MoveTerminalToEditor => self.move_terminal_to_editor(),
+                    MenuCommand::CloseTerminal if pane => self.close_terminal_pane(),
                     MenuCommand::CloseTerminal => self.close_terminal_tab_shown(index),
                     MenuCommand::CloseOtherTerminals => self.close_other_terminal_tabs(id),
                     _ => {}
@@ -782,6 +783,7 @@ impl App {
                 _ => {}
             },
             MenuTarget::InstallPlugin
+            | MenuTarget::PluginCategory
             | MenuTarget::Plugin(_)
             | MenuTarget::CommunityPlugin(_)
             | MenuTarget::PluginChoice(_)
@@ -1089,6 +1091,7 @@ impl App {
             MenuCommand::CompareWithBranch => {
                 self.open_compare_branch_picker(root.to_path_buf());
             }
+            MenuCommand::OpenInNewWindow => self.new_window(Some(root.to_path_buf())),
             MenuCommand::Reveal => self.reveal_in_file_manager(root),
             MenuCommand::OpenInTerminal => self.open_in_terminal(Some(root)),
             MenuCommand::CopyPath => self.copy_path(root, false),

@@ -9,7 +9,7 @@ use completion::Hint;
 mod display;
 mod edit;
 mod fields;
-pub use edit::{Backup, Saved, move_server_options, server_settings_span};
+pub use edit::{Backup, CommandConflict, Saved, move_server_options, server_settings_span};
 mod plugins;
 mod proxy;
 mod remote_host;
@@ -518,6 +518,9 @@ pub struct Config {
     /// 在打开的目录下查找仓库的层数，默认见 [`Config::REPOSITORY_SCAN_DEPTH`]，可用范围见
     /// [`Config::REPOSITORY_SCAN_DEPTH_RANGE`]。
     pub repository_scan_depth: Option<usize>,
+    /// 忽略的 Git 仓库路径（`git.ignoredRepositories`），支持绝对路径和 `.gitignore` 写法的相对模式；
+    /// 项目配置中的规则追加在用户配置之后。
+    pub git_ignored_repositories: Vec<String>,
     /// 新建工作树的存放目录，按仓库分开：`<目录>/<仓库名>/<分支名>`。
     ///
     /// 开头的 `~/` 指仓库所在系统（本机或 WSL 发行版）中用户的主目录，相对路径相对于主工作树。
@@ -1380,6 +1383,7 @@ impl Config {
     /// # Errors
     ///
     /// 原文件无法读取、命令编辑与磁盘上的修改冲突、备份失败、目录创建失败或写入失败时返回错误。
+    /// 命令编辑的冲突可由 [`CommandConflict::of`] 取出。
     pub fn save_to(&self, path: &Path, base: &Config) -> std::io::Result<Saved> {
         let old = match std::fs::read(path) {
             Ok(bytes) => bytes,
@@ -1401,7 +1405,8 @@ impl Config {
                 } else {
                     source
                 };
-                let edited = edit::prepare_command_save(self, base, root, source)?;
+                let edited = edit::prepare_command_save(self, base, root, source)
+                    .map_err(|e| edit::CommandConflict::wrap(&e, source))?;
                 let servers = if edited.is_none() {
                     edit::merge_lsp_server_settings(self, base, root)?
                 } else {

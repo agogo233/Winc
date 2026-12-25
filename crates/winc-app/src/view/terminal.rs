@@ -1283,8 +1283,11 @@ fn draw_end_notice(app: &mut App, frame: &mut Frame<'_>, row: Rect, clip: Rect) 
     // 屏幕写满时写在最后一行上，遮住那一行。
     frame.surface_clipped(row, 0.0, p.editor_bg, clip);
     ui_text(frame, app, row.x, row, &note, color, clip);
-    // 运行配置的标签再次运行的是配置，不是打开 shell。
+    // 运行配置的标签再次运行的是配置，不是打开 shell。代码插件打开的程序没有按钮。
     let label = match app.terminal.tab() {
+        Some(tab) if tab.run.as_ref().is_some_and(|run| run.code) && !app.terminal.crashed => {
+            return;
+        }
         Some(tab) if tab.run.is_some() && !app.terminal.crashed => t!("terminal-run-again"),
         _ => t!("terminal-restart"),
     };
@@ -1361,10 +1364,14 @@ fn draw_find(app: &mut App, frame: &mut Frame<'_>) {
         && !app.terminal.borrowed()
         && !app.panes.drawing_background;
     // 只绘制细边框：查找条紧邻标签栏，阴影会投到标签栏上。
-    let covered = frame.covered(bar, RADIUS_TAB);
-    let edge = bar.inset(-1.0, -1.0);
-    frame.rect_except(edge, RADIUS_TAB + 1.0, p.popup_border, covered);
     frame.rounded(bar, RADIUS_TAB, p.popup_bg);
+    stroke_card_border(
+        frame,
+        p,
+        bar.inset(-0.5, -0.5),
+        RADIUS_TAB + 0.5,
+        bar.inset(-2.0, -2.0),
+    );
     let inset = (bar.h - BUTTON_SMALL) / 2.0;
     let button = |i: f32| {
         let x = bar.right() - inset - BUTTON_SMALL - i * (BUTTON_SMALL + BUTTON_GAP);
